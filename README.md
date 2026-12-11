@@ -10,7 +10,9 @@ Hệ thống computer vision phân tích ảnh món ăn gồm 3 module độc l�
 
 ## Môi trường triển khai
 - **Google Colab Pro** (Python, PyTorch)
-- Lưu trữ bền vững trên **Google Drive** (`/content/drive/MyDrive/FoodVision`)
-- Cache dữ liệu tạm thời trong phiên chạy tại `/content/FoodVision/dataset`
+- Repository trên Colab runtime: `/content/CV_project`
+- Điểm mount Google Drive: `/content/drive`
+- Lưu trữ bền vững trên **Google Drive** (`/content/drive/MyDrive/CV_project`)
+- Cache dữ liệu tạm thời trong phiên chạy tại `/content/cache`
 
 Xem chi tiết kiến trúc, quy ước dữ liệu và lộ trình triển khai tại [PROJECT_REFERENCE_COLAB.md](PROJECT_REFERENCE_COLAB.md).

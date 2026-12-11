@@ -87,6 +87,29 @@ class DownloadPaths:
     dataset_root: Path
     cache_root: Optional[Path] = None
 
+    @classmethod
+    def from_config(
+        cls,
+        config: dict[str, Any],
+        *,
+        dataset_root_override: Optional[Path] = None,
+        cache_root_override: Optional[Path] = None,
+    ) -> "DownloadPaths":
+        """Build DownloadPaths from the `storage` section of dataset_download.yaml."""
+        storage = config.get("storage", {})
+        dataset_root = dataset_root_override or Path(
+            storage.get("dataset_dir", "/content/drive/MyDrive/CV_project/dataset/nutrition5k")
+        )
+        if cache_root_override is not None:
+            cache_root: Optional[Path] = cache_root_override
+        elif "local_cache_dir" in storage:
+            cache_root = Path(storage["local_cache_dir"])
+        elif "cache_dir" in storage:
+            cache_root = Path(storage["cache_dir"]) / "nutrition5k"
+        else:
+            cache_root = Path("/content/cache/nutrition5k")
+        return cls(dataset_root=dataset_root, cache_root=cache_root)
+
     @property
     def rgb_dir(self) -> Path:
         return self.dataset_root / "rgb"

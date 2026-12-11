@@ -24,11 +24,19 @@ source:
     - "nutrition5k_dataset/dish_ids/splits/depth_test_ids.txt"
 
 storage:
+  # Repository on Colab runtime
+  repo_dir: "/content/CV_project"
   # Google Drive persistent storage (Colab Pro)
-  drive_mount_point: "/content/gdrive"
-  project_dir: "/content/gdrive/MyDrive/CV_project"
-  dataset_dir: "/content/gdrive/MyDrive/CV_project/dataset/nutrition5k"
+  drive_mount_point: "/content/drive"
+  project_dir: "/content/drive/MyDrive/CV_project"
+  dataset_base_dir: "/content/drive/MyDrive/CV_project/dataset"
+  dataset_dir: "/content/drive/MyDrive/CV_project/dataset/nutrition5k"
+  annotations_dir: "/content/drive/MyDrive/CV_project/annotations"
+  checkpoints_dir: "/content/drive/MyDrive/CV_project/checkpoints"
+  logs_dir: "/content/drive/MyDrive/CV_project/logs"
+  reports_dir: "/content/drive/MyDrive/CV_project/reports"
   # Colab local temporary cache
+  cache_dir: "/content/cache"
   local_cache_dir: "/content/cache/nutrition5k"
 
 download:

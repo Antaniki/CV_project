@@ -41,34 +41,41 @@
 
 ## 3. Kiến trúc lưu trữ trên Google Drive
 
-Thư mục lưu trữ lâu dài trên Google Drive (mount tại `/content/gdrive`):
+Thư mục lưu trữ lâu dài trên Google Drive (mount tại `/content/drive`):
 
 ```text
-/content/gdrive/MyDrive/CV_project/dataset/nutrition5k/
-├── rgb/
-│   └── <dish_id>/
-│       └── rgb.png
-├── metadata/
-│   ├── dish_metadata_cafe1.csv
-│   ├── dish_metadata_cafe2.csv
-│   └── ingredients_metadata.csv
-├── splits/
-│   ├── dish_ids_README.txt
-│   ├── dish_ids_all.txt
-│   ├── dish_ids_cafe1.txt
-│   ├── dish_ids_cafe2.txt
-│   ├── rgb_train_ids.txt
-│   ├── rgb_test_ids.txt
-│   ├── depth_train_ids.txt
-│   └── depth_test_ids.txt
-├── manifests/
-│   └── nutrition5k_rgb_manifest.csv
-└── download_logs/
-    ├── metadata_and_splits_<timestamp>.json
-    └── rgb_overhead_<timestamp>.json
+/content/drive/MyDrive/CV_project/
+├── dataset/
+│   └── nutrition5k/
+│       ├── rgb/
+│       │   └── <dish_id>/
+│       │       └── rgb.png
+│       ├── metadata/
+│       │   ├── dish_metadata_cafe1.csv
+│       │   ├── dish_metadata_cafe2.csv
+│       │   └── ingredients_metadata.csv
+│       ├── splits/
+│       │   ├── dish_ids_README.txt
+│       │   ├── dish_ids_all.txt
+│       │   ├── dish_ids_cafe1.txt
+│       │   ├── dish_ids_cafe2.txt
+│       │   ├── rgb_train_ids.txt
+│       │   ├── rgb_test_ids.txt
+│       │   ├── depth_train_ids.txt
+│       │   └── depth_test_ids.txt
+│       ├── manifests/
+│       │   └── nutrition5k_rgb_manifest.csv
+│       └── download_logs/
+│           ├── metadata_and_splits_<timestamp>.json
+│           └── rgb_overhead_<timestamp>.json
+├── annotations/
+├── checkpoints/
+├── logs/
+└── reports/
 ```
 
-Thư mục tạm trên Colab runtime: `/content/cache/nutrition5k/`.
+Thư mục repository trên Colab runtime: `/content/CV_project`.
+Thư mục tạm trên Colab runtime: `/content/cache` (và `/content/cache/nutrition5k`).
 
 ## 4. Số liệu đối chiếu split & tránh rò rỉ dữ liệu (Data Leakage)
 

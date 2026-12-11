@@ -695,12 +695,14 @@ drive.mount("/content/drive")
 ```python
 from pathlib import Path
 
-PROJECT_DIR = Path("/content/drive/MyDrive/FoodVision")
+PROJECT_DIR = Path("/content/drive/MyDrive/CV_project")
 DRIVE_DATA_DIR = PROJECT_DIR / "dataset"
+ANNOTATION_DIR = PROJECT_DIR / "annotations"
 CHECKPOINT_DIR = PROJECT_DIR / "checkpoints"
+LOG_DIR = PROJECT_DIR / "logs"
 REPORT_DIR = PROJECT_DIR / "reports"
 
-for path in [DRIVE_DATA_DIR, CHECKPOINT_DIR, REPORT_DIR]:
+for path in [DRIVE_DATA_DIR, ANNOTATION_DIR, CHECKPOINT_DIR, LOG_DIR, REPORT_DIR]:
     path.mkdir(parents=True, exist_ok=True)
 ```
 
@@ -708,7 +710,7 @@ Dữ liệu đang dùng để train nên được cache vào ổ đĩa cục b�
 đọc lặp nhiều file ảnh nhỏ trực tiếp từ Google Drive:
 
 ```python
-LOCAL_DATA_DIR = Path("/content/FoodVision/dataset")
+LOCAL_DATA_DIR = Path("/content/cache")
 LOCAL_DATA_DIR.mkdir(parents=True, exist_ok=True)
 ```
 
