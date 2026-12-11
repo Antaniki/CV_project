@@ -1,0 +1,42 @@
+# Configuration for Nutrition5k RGB-only MVP Dataset Download
+# Official source verified against gs://nutrition5k_dataset
+
+source:
+  bucket_name: "nutrition5k_dataset"
+  gcs_api_base: "https://storage.googleapis.com/storage/v1/b/nutrition5k_dataset/o"
+  public_base_url: "https://storage.googleapis.com/nutrition5k_dataset"
+  dataset_prefix: "nutrition5k_dataset/"
+  overhead_prefix: "nutrition5k_dataset/imagery/realsense_overhead/"
+  rgb_filename: "rgb.png"
+  metadata_objects:
+    - "nutrition5k_dataset/metadata/dish_metadata_cafe1.csv"
+    - "nutrition5k_dataset/metadata/dish_metadata_cafe2.csv"
+    - "nutrition5k_dataset/metadata/ingredients_metadata.csv"
+  dish_id_objects:
+    - "nutrition5k_dataset/dish_ids/README"
+    - "nutrition5k_dataset/dish_ids/dish_ids_all.txt"
+    - "nutrition5k_dataset/dish_ids/dish_ids_cafe1.txt"
+    - "nutrition5k_dataset/dish_ids/dish_ids_cafe2.txt"
+  split_objects:
+    - "nutrition5k_dataset/dish_ids/splits/rgb_train_ids.txt"
+    - "nutrition5k_dataset/dish_ids/splits/rgb_test_ids.txt"
+    - "nutrition5k_dataset/dish_ids/splits/depth_train_ids.txt"
+    - "nutrition5k_dataset/dish_ids/splits/depth_test_ids.txt"
+
+storage:
+  # Google Drive persistent storage (Colab Pro)
+  drive_mount_point: "/content/gdrive"
+  project_dir: "/content/gdrive/MyDrive/CV_project"
+  dataset_dir: "/content/gdrive/MyDrive/CV_project/dataset/nutrition5k"
+  # Colab local temporary cache
+  local_cache_dir: "/content/cache/nutrition5k"
+
+download:
+  pilot_sample_size: 10
+  max_retries: 4
+  retry_backoff_seconds: 1.5
+  timeout_seconds: 30
+  max_workers: 8
+  verify_md5: true
+  verify_image_read: true
+  skip_existing_valid: true
