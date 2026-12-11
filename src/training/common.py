@@ -1,0 +1,147 @@
+"""Shared device detection, AMP setup, seeding, and checkpoint helpers."""
+
+from __future__ import annotations
+
+import json
+import random
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Any, Optional
+
+import numpy as np
+import pandas as pd
+import torch
+import yaml
+
+
+@dataclass(frozen=True)
+class RuntimeEnvironment:
+    device: str
+    gpu_name: Optional[str]
+    vram_gb: Optional[float]
+    amp_enabled: bool
+    amp_dtype: Optional[str]
+    use_grad_scaler: bool
+
+    def torch_dtype(self) -> Optional[torch.dtype]:
+        if self.amp_dtype == "bfloat16":
+            return torch.bfloat16
+        if self.amp_dtype == "float16":
+            return torch.float16
+        return None
+
+
+def seed_everything(seed: int = 42) -> None:
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(seed)
+
+
+def detect_runtime_environment(request_amp: bool = True) -> RuntimeEnvironment:
+    """Detect actual GPU/CPU and select safe AMP dtype without assuming A100."""
+    if not torch.cuda.is_available():
+        return RuntimeEnvironment(
+            device="cpu",
+            gpu_name=None,
+            vram_gb=None,
+            amp_enabled=False,
+            amp_dtype=None,
+            use_grad_scaler=False,
+        )
+
+    gpu_name = torch.cuda.get_device_name(0)
+    vram_gb = round(torch.cuda.get_device_properties(0).total_memory / (1024 ** 3), 2)
+    if not request_amp:
+        return RuntimeEnvironment(
+            device="cuda",
+            gpu_name=gpu_name,
+            vram_gb=vram_gb,
+            amp_enabled=False,
+            amp_dtype=None,
+            use_grad_scaler=False,
+        )
+
+    bf16_ok = bool(getattr(torch.cuda, "is_bf16_supported", lambda: False)())
+    amp_dtype = "bfloat16" if bf16_ok else "float16"
+    return RuntimeEnvironment(
+        device="cuda",
+        gpu_name=gpu_name,
+        vram_gb=vram_gb,
+        amp_enabled=True,
+        amp_dtype=amp_dtype,
+        use_grad_scaler=(amp_dtype == "float16"),
+    )
+
+
+def save_checkpoint(
+    path: Path,
+    *,
+    epoch: int,
+    model: torch.nn.Module,
+    optimizer: torch.optim.Optimizer,
+    scheduler: Optional[Any],
+    best_metric: float,
+    config: dict[str, Any],
+    grad_scaler: Optional[Any] = None,
+    extra: Optional[dict[str, Any]] = None,
+) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    payload: dict[str, Any] = {
+        "epoch": epoch,
+        "model_state_dict": model.state_dict(),
+        "optimizer_state_dict": optimizer.state_dict(),
+        "scheduler_state_dict": scheduler.state_dict() if scheduler is not None else None,
+        "grad_scaler_state_dict": (
+            grad_scaler.state_dict() if grad_scaler is not None else None
+        ),
+        "best_metric": best_metric,
+        "config": config,
+    }
+    if extra:
+        payload["extra"] = extra
+    torch.save(payload, path)
+    return path
+
+
+def save_training_artifacts(
+    *,
+    report_dir: Path,
+    config: dict[str, Any],
+    runtime_env: RuntimeEnvironment,
+    history: list[dict[str, Any]],
+    val_metrics: dict[str, Any],
+    test_metrics: Optional[dict[str, Any]] = None,
+) -> dict[str, str]:
+    report_dir.mkdir(parents=True, exist_ok=True)
+
+    cfg_path = report_dir / "config_used.yaml"
+    cfg_path.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
+
+    env_path = report_dir / "runtime_env.json"
+    env_path.write_text(json.dumps(asdict(runtime_env), indent=2), encoding="utf-8")
+
+    hist_json_path = report_dir / "history.json"
+    hist_json_path.write_text(json.dumps(history, indent=2), encoding="utf-8")
+
+    hist_csv_path = report_dir / "history.csv"
+    pd.DataFrame(history).to_csv(hist_csv_path, index=False, encoding="utf-8")
+
+    val_path = report_dir / "val_metrics.json"
+    val_path.write_text(json.dumps(val_metrics, indent=2), encoding="utf-8")
+
+    artifacts = {
+        "config_used": str(cfg_path),
+        "runtime_env": str(env_path),
+        "history_json": str(hist_json_path),
+        "history_csv": str(hist_csv_path),
+        "val_metrics": str(val_path),
+    }
+
+    if test_metrics is not None:
+        test_path = report_dir / "test_metrics.json"
+        test_path.write_text(json.dumps(test_metrics, indent=2), encoding="utf-8")
+        artifacts["test_metrics"] = str(test_path)
+
+    return artifacts

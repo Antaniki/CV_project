@@ -1,0 +1,38 @@
+# Baseline EfficientNet-B0 Configuration for Multi-task Nutrition Estimation
+
+experiment:
+  name: "nutrition_effb0_baseline"
+  seed: 42
+
+paths:
+  dataloader_config: "configs/dataloader.yaml"
+  prepared_dir: "/content/drive/MyDrive/CV_project/dataset/nutrition5k/prepared"
+  rgb_dir: "/content/drive/MyDrive/CV_project/dataset/nutrition5k/rgb"
+  cache_rgb_dir: "/content/cache/nutrition5k/rgb"
+  checkpoint_dir: "/content/drive/MyDrive/CV_project/checkpoints/nutrition_effb0"
+  report_dir: "/content/drive/MyDrive/CV_project/reports/nutrition_effb0"
+
+model:
+  backbone: "efficientnet_b0"
+  pretrained: true
+  dropout: 0.2
+  head_hidden_dim: 256
+  target_columns:
+    - "calories"
+    - "total_mass"
+    - "protein"
+    - "carbohydrate"
+    - "fat"
+
+training:
+  epochs: 25
+  batch_size: 32
+  learning_rate: 0.0003
+  weight_decay: 0.0001
+  optimizer: "adamw"
+  scheduler: "cosine"
+  early_stopping_patience: 6
+  loss_type: "smooth_l1"
+  smooth_l1_beta: 1.0
+  loss_weights: [1.0, 1.0, 1.0, 1.0, 1.0]
+  amp: true

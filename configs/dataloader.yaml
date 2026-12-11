@@ -1,0 +1,41 @@
+# PyTorch Dataset and DataLoader Configuration for Nutrition5k (RGB-only MVP)
+
+paths:
+  repo_dir: "/content/CV_project"
+  drive_mount_point: "/content/drive"
+  project_dir: "/content/drive/MyDrive/CV_project"
+  dataset_dir: "/content/drive/MyDrive/CV_project/dataset/nutrition5k"
+  rgb_dir: "/content/drive/MyDrive/CV_project/dataset/nutrition5k/rgb"
+  prepared_dir: "/content/drive/MyDrive/CV_project/dataset/nutrition5k/prepared"
+  cache_rgb_dir: "/content/cache/nutrition5k/rgb"
+  reports_dir: "/content/drive/MyDrive/CV_project/reports"
+
+image:
+  input_size: 224
+  imagenet_mean: [0.485, 0.456, 0.406]
+  imagenet_std: [0.229, 0.224, 0.225]
+
+augmentation:
+  # Applied ONLY to train split
+  random_resized_crop_scale: [0.85, 1.0]
+  horizontal_flip_prob: 0.5
+  rotation_degrees: 15
+  color_jitter:
+    brightness: 0.15
+    contrast: 0.15
+    saturation: 0.15
+    hue: 0.03
+
+dataloader:
+  batch_size: 32
+  num_workers: 2
+  pin_memory: true
+  drop_last_train: false
+
+nutrition:
+  target_columns:
+    - "calories"
+    - "total_mass"
+    - "protein"
+    - "carbohydrate"
+    - "fat"

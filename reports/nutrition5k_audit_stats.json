@@ -1,0 +1,482 @@
+{
+  "generated_at_utc": "2026-12-11T13:11:19Z",
+  "manifest_path": "C:\\Users\\Asus\\.gemini\\antigravity\\brain\\3304a2e7-f4b9-4ed8-8cf1-419309234789\\scratch\\n5k_test\\manifests\\nutrition5k_rgb_manifest.csv",
+  "total_manifest_rows": 5006,
+  "total_valid_rgb_rows": 3490,
+  "cafe_split_summary": {
+    "cafe1__test": {
+      "total_metadata": 709,
+      "has_overhead_rgb": 507,
+      "valid_rgb": 507,
+      "missing_rgb": 202
+    },
+    "cafe1__train": {
+      "total_metadata": 4059,
+      "has_overhead_rgb": 2755,
+      "valid_rgb": 2755,
+      "missing_rgb": 1304
+    },
+    "cafe2__unassigned": {
+      "total_metadata": 238,
+      "has_overhead_rgb": 228,
+      "valid_rgb": 228,
+      "missing_rgb": 10
+    }
+  },
+  "all_crosstab": {
+    "test": {
+      "cafe1": 709,
+      "cafe2": 0,
+      "All": 709
+    },
+    "train": {
+      "cafe1": 4059,
+      "cafe2": 0,
+      "All": 4059
+    },
+    "unassigned": {
+      "cafe1": 0,
+      "cafe2": 238,
+      "All": 238
+    },
+    "All": {
+      "cafe1": 4768,
+      "cafe2": 238,
+      "All": 5006
+    }
+  },
+  "valid_rgb_crosstab": {
+    "test": {
+      "cafe1": 507,
+      "cafe2": 0,
+      "All": 507
+    },
+    "train": {
+      "cafe1": 2755,
+      "cafe2": 0,
+      "All": 2755
+    },
+    "unassigned": {
+      "cafe1": 0,
+      "cafe2": 228,
+      "All": 228
+    },
+    "All": {
+      "cafe1": 3262,
+      "cafe2": 228,
+      "All": 3490
+    }
+  },
+  "nutrition_missing_counts": {
+    "calories": 0,
+    "total_mass": 0,
+    "protein": 0,
+    "carbohydrate": 0,
+    "fat": 0
+  },
+  "zero_value_counts_all": {
+    "calories": 240,
+    "total_mass": 0,
+    "protein": 240,
+    "carbohydrate": 306,
+    "fat": 271
+  },
+  "zero_value_counts_valid_rgb": {
+    "calories": 230,
+    "total_mass": 0,
+    "protein": 230,
+    "carbohydrate": 241,
+    "fat": 241
+  },
+  "negative_value_counts": {
+    "calories": 0,
+    "total_mass": 0,
+    "protein": 0,
+    "carbohydrate": 0,
+    "fat": 0
+  },
+  "nutrition_stats_cafe1_valid_rgb": {
+    "calories": {
+      "count": 3260,
+      "min": 1.15,
+      "p05": 19.243,
+      "median": 209.2858,
+      "mean": 255.1692,
+      "std": 219.6141,
+      "p95": 646.8387,
+      "p99": 918.5535,
+      "max": 3943.3252
+    },
+    "total_mass": {
+      "count": 3260,
+      "min": 5.0,
+      "p05": 36.0,
+      "median": 177.0,
+      "mean": 215.0853,
+      "std": 161.4876,
+      "p95": 500.05,
+      "p99": 702.46,
+      "max": 3051.0
+    },
+    "protein": {
+      "count": 3260,
+      "min": 0.072,
+      "p05": 0.462,
+      "median": 11.5172,
+      "mean": 18.0155,
+      "std": 20.0457,
+      "p95": 55.195,
+      "p99": 85.4019,
+      "max": 147.4918
+    },
+    "carbohydrate": {
+      "count": 3260,
+      "min": 0.0,
+      "p05": 1.4839,
+      "median": 15.3612,
+      "mean": 19.398,
+      "std": 21.6065,
+      "p95": 51.3745,
+      "p99": 68.347,
+      "max": 844.5686
+    },
+    "fat": {
+      "count": 3260,
+      "min": 0.0,
+      "p05": 0.128,
+      "median": 8.8689,
+      "mean": 12.7354,
+      "std": 13.5269,
+      "p95": 39.197,
+      "p99": 60.3889,
+      "max": 106.343
+    }
+  },
+  "dish_vs_ingredient_check": {
+    "mismatch_gt_1_by_cafe": {
+      "cafe1": 268,
+      "cafe2": 238
+    },
+    "zero_dish_cal_nonzero_ingr_by_cafe": {
+      "cafe2": 238
+    },
+    "sample_anomalies": [
+      {
+        "dish_id": "dish_1550705724",
+        "cafe": "cafe1",
+        "split": "train",
+        "dish_calories": 148.05,
+        "sum_ingr_calories": 148.05,
+        "dish_mass": 190.0,
+        "sum_ingr_mass": 192.0
+      },
+      {
+        "dish_id": "dish_1550706705",
+        "cafe": "cafe1",
+        "split": "test",
+        "dish_calories": 279.9,
+        "sum_ingr_calories": 279.9,
+        "dish_mass": 323.0,
+        "sum_ingr_mass": 325.0
+      },
+      {
+        "dish_id": "dish_1550706766",
+        "cafe": "cafe1",
+        "split": "train",
+        "dish_calories": 279.9,
+        "sum_ingr_calories": 279.9,
+        "dish_mass": 323.0,
+        "sum_ingr_mass": 325.0
+      },
+      {
+        "dish_id": "dish_1550707110",
+        "cafe": "cafe1",
+        "split": "train",
+        "dish_calories": 645.002,
+        "sum_ingr_calories": 645.002,
+        "dish_mass": 334.0,
+        "sum_ingr_mass": 337.0
+      },
+      {
+        "dish_id": "dish_1550707156",
+        "cafe": "cafe1",
+        "split": "train",
+        "dish_calories": 645.002,
+        "sum_ingr_calories": 645.002,
+        "dish_mass": 335.0,
+        "sum_ingr_mass": 337.0
+      },
+      {
+        "dish_id": "dish_1550707578",
+        "cafe": "cafe1",
+        "split": "train",
+        "dish_calories": 345.672,
+        "sum_ingr_calories": 345.672,
+        "dish_mass": 265.0,
+        "sum_ingr_mass": 269.0
+      },
+      {
+        "dish_id": "dish_1550707638",
+        "cafe": "cafe1",
+        "split": "test",
+        "dish_calories": 345.672,
+        "sum_ingr_calories": 345.672,
+        "dish_mass": 265.0,
+        "sum_ingr_mass": 269.0
+      },
+      {
+        "dish_id": "dish_1550710758",
+        "cafe": "cafe1",
+        "split": "train",
+        "dish_calories": 350.384,
+        "sum_ingr_calories": 350.384,
+        "dish_mass": 143.0,
+        "sum_ingr_mass": 145.0
+      },
+      {
+        "dish_id": "dish_1550710793",
+        "cafe": "cafe1",
+        "split": "train",
+        "dish_calories": 350.384,
+        "sum_ingr_calories": 350.384,
+        "dish_mass": 143.0,
+        "sum_ingr_mass": 145.0
+      },
+      {
+        "dish_id": "dish_1550711066",
+        "cafe": "cafe1",
+        "split": "train",
+        "dish_calories": 106.5,
+        "sum_ingr_calories": 106.5,
+        "dish_mass": 102.0,
+        "sum_ingr_mass": 105.0
+      }
+    ]
+  },
+  "ingredient_summary": {
+    "unique_raw_names": 249,
+    "unique_normalized_names": 249,
+    "unique_ingredient_ids": 256,
+    "merged_by_normalization_count": 0,
+    "merged_by_normalization_examples": {},
+    "num_ingredients_per_dish_cafe1_rgb": {
+      "count": 3262,
+      "min": 1.0,
+      "p05": 1.0,
+      "median": 4.0,
+      "mean": 7.3133,
+      "std": 6.9433,
+      "p95": 21.0,
+      "p99": 26.39,
+      "max": 34.0
+    },
+    "zero_ingredient_dishes_all": 0,
+    "zero_ingredient_dishes_valid_rgb": 0,
+    "frequency_tiers": {
+      "ge_100_in_cafe1_rgb_train": 66,
+      "ge_50_in_cafe1_rgb_train": 86,
+      "ge_20_in_cafe1_rgb_train": 133,
+      "ge_10_in_cafe1_rgb_train": 158,
+      "ge_5_in_cafe1_rgb_train": 174,
+      "ge_1_in_cafe1_rgb_train": 196,
+      "in_train_and_test_ge_1": 156,
+      "zero_in_cafe1_rgb_train": 53
+    },
+    "top_20_ingredients": [
+      {
+        "ingredient_name": "olive oil",
+        "all_dishes_count": 1734,
+        "rgb_cafe1_train_count": 1338,
+        "rgb_cafe1_test_count": 223,
+        "rgb_cafe1_total_count": 1561,
+        "rgb_cafe2_count": 78
+      },
+      {
+        "ingredient_name": "salt",
+        "all_dishes_count": 1515,
+        "rgb_cafe1_train_count": 1182,
+        "rgb_cafe1_test_count": 197,
+        "rgb_cafe1_total_count": 1379,
+        "rgb_cafe2_count": 81
+      },
+      {
+        "ingredient_name": "garlic",
+        "all_dishes_count": 1012,
+        "rgb_cafe1_train_count": 813,
+        "rgb_cafe1_test_count": 134,
+        "rgb_cafe1_total_count": 947,
+        "rgb_cafe2_count": 29
+      },
+      {
+        "ingredient_name": "vinegar",
+        "all_dishes_count": 752,
+        "rgb_cafe1_train_count": 592,
+        "rgb_cafe1_test_count": 121,
+        "rgb_cafe1_total_count": 713,
+        "rgb_cafe2_count": 14
+      },
+      {
+        "ingredient_name": "pepper",
+        "all_dishes_count": 752,
+        "rgb_cafe1_train_count": 626,
+        "rgb_cafe1_test_count": 97,
+        "rgb_cafe1_total_count": 723,
+        "rgb_cafe2_count": 5
+      },
+      {
+        "ingredient_name": "onions",
+        "all_dishes_count": 749,
+        "rgb_cafe1_train_count": 586,
+        "rgb_cafe1_test_count": 100,
+        "rgb_cafe1_total_count": 686,
+        "rgb_cafe2_count": 35
+      },
+      {
+        "ingredient_name": "lemon juice",
+        "all_dishes_count": 613,
+        "rgb_cafe1_train_count": 491,
+        "rgb_cafe1_test_count": 81,
+        "rgb_cafe1_total_count": 572,
+        "rgb_cafe2_count": 23
+      },
+      {
+        "ingredient_name": "broccoli",
+        "all_dishes_count": 546,
+        "rgb_cafe1_train_count": 350,
+        "rgb_cafe1_test_count": 48,
+        "rgb_cafe1_total_count": 398,
+        "rgb_cafe2_count": 20
+      },
+      {
+        "ingredient_name": "carrot",
+        "all_dishes_count": 526,
+        "rgb_cafe1_train_count": 367,
+        "rgb_cafe1_test_count": 65,
+        "rgb_cafe1_total_count": 432,
+        "rgb_cafe2_count": 15
+      },
+      {
+        "ingredient_name": "arugula",
+        "all_dishes_count": 524,
+        "rgb_cafe1_train_count": 427,
+        "rgb_cafe1_test_count": 79,
+        "rgb_cafe1_total_count": 506,
+        "rgb_cafe2_count": 8
+      },
+      {
+        "ingredient_name": "parsley",
+        "all_dishes_count": 523,
+        "rgb_cafe1_train_count": 411,
+        "rgb_cafe1_test_count": 82,
+        "rgb_cafe1_total_count": 493,
+        "rgb_cafe2_count": 10
+      },
+      {
+        "ingredient_name": "cherry tomatoes",
+        "all_dishes_count": 503,
+        "rgb_cafe1_train_count": 416,
+        "rgb_cafe1_test_count": 65,
+        "rgb_cafe1_total_count": 481,
+        "rgb_cafe2_count": 2
+      },
+      {
+        "ingredient_name": "spinach (raw)",
+        "all_dishes_count": 460,
+        "rgb_cafe1_train_count": 360,
+        "rgb_cafe1_test_count": 77,
+        "rgb_cafe1_total_count": 437,
+        "rgb_cafe2_count": 9
+      },
+      {
+        "ingredient_name": "cucumbers",
+        "all_dishes_count": 424,
+        "rgb_cafe1_train_count": 283,
+        "rgb_cafe1_test_count": 46,
+        "rgb_cafe1_total_count": 329,
+        "rgb_cafe2_count": 14
+      },
+      {
+        "ingredient_name": "shallots",
+        "all_dishes_count": 420,
+        "rgb_cafe1_train_count": 346,
+        "rgb_cafe1_test_count": 56,
+        "rgb_cafe1_total_count": 402,
+        "rgb_cafe2_count": 8
+      },
+      {
+        "ingredient_name": "chicken",
+        "all_dishes_count": 400,
+        "rgb_cafe1_train_count": 258,
+        "rgb_cafe1_test_count": 48,
+        "rgb_cafe1_total_count": 306,
+        "rgb_cafe2_count": 6
+      },
+      {
+        "ingredient_name": "mustard",
+        "all_dishes_count": 395,
+        "rgb_cafe1_train_count": 294,
+        "rgb_cafe1_test_count": 80,
+        "rgb_cafe1_total_count": 374,
+        "rgb_cafe2_count": 3
+      },
+      {
+        "ingredient_name": "mixed greens",
+        "all_dishes_count": 390,
+        "rgb_cafe1_train_count": 270,
+        "rgb_cafe1_test_count": 49,
+        "rgb_cafe1_total_count": 319,
+        "rgb_cafe2_count": 1
+      },
+      {
+        "ingredient_name": "cauliflower",
+        "all_dishes_count": 340,
+        "rgb_cafe1_train_count": 203,
+        "rgb_cafe1_test_count": 39,
+        "rgb_cafe1_total_count": 242,
+        "rgb_cafe2_count": 9
+      },
+      {
+        "ingredient_name": "scrambled eggs",
+        "all_dishes_count": 331,
+        "rgb_cafe1_train_count": 165,
+        "rgb_cafe1_test_count": 26,
+        "rgb_cafe1_total_count": 191,
+        "rgb_cafe2_count": 38
+      }
+    ]
+  },
+  "integrity_checks": {
+    "duplicate_dish_ids": 0,
+    "duplicate_image_paths": 0,
+    "extreme_energy_density_gt_9_5_count": 4
+  },
+  "split_leakage_check": {
+    "manifest_train_count": 4059,
+    "manifest_test_count": 709,
+    "manifest_unassigned_count": 238,
+    "train_test_overlap_count": 0,
+    "official_file_train_test_overlap": 0,
+    "matches_official_train_ids": true,
+    "matches_official_test_ids": true
+  },
+  "usable_samples": {
+    "food_recognition": {
+      "cafe1_train": 2755,
+      "cafe1_test": 507,
+      "cafe1_total": 3262,
+      "cafe2_external_eval_only": 228
+    },
+    "nutrition_estimation": {
+      "cafe1_train": 2754,
+      "cafe1_test": 506,
+      "cafe1_total": 3260,
+      "cafe2_valid_dish_level_labels": 0
+    },
+    "semantic_segmentation": {
+      "annotated_masks_available": 0,
+      "candidate_rgb_cafe1_train": 2755,
+      "candidate_rgb_cafe1_test": 507,
+      "candidate_rgb_cafe2": 228
+    }
+  }
+}

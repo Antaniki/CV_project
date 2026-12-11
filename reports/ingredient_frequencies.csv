@@ -1,0 +1,250 @@
+ingredient_name,all_dishes_count,rgb_cafe1_train_count,rgb_cafe1_test_count,rgb_cafe1_total_count,rgb_cafe2_count
+olive oil,1734,1338,223,1561,78
+salt,1515,1182,197,1379,81
+garlic,1012,813,134,947,29
+vinegar,752,592,121,713,14
+pepper,752,626,97,723,5
+onions,749,586,100,686,35
+lemon juice,613,491,81,572,23
+broccoli,546,350,48,398,20
+carrot,526,367,65,432,15
+arugula,524,427,79,506,8
+parsley,523,411,82,493,10
+cherry tomatoes,503,416,65,481,2
+spinach (raw),460,360,77,437,9
+cucumbers,424,283,46,329,14
+shallots,420,346,56,402,8
+chicken,400,258,48,306,6
+mustard,395,294,80,374,3
+mixed greens,390,270,49,319,1
+cauliflower,340,203,39,242,9
+scrambled eggs,331,165,26,191,38
+white rice,323,218,39,257,6
+thyme,307,256,41,297,2
+wheat berry,307,253,43,296,1
+bell peppers,303,183,34,217,6
+bacon,297,158,32,190,29
+olives,297,184,18,202,1
+cheese pizza,277,227,35,262,0
+berries,270,135,44,179,2
+lime,255,207,30,237,6
+jalapenos,252,194,28,222,24
+pineapple,249,144,40,184,0
+fish,246,160,23,183,5
+apple,239,144,29,173,1
+brown rice,239,189,31,220,9
+chard,237,176,52,228,4
+bok choy,230,201,25,226,1
+tomatoes,228,125,19,144,12
+sweet potato,226,165,29,194,3
+mushroom,221,141,23,164,1
+kale,218,180,29,209,1
+beef,217,156,15,171,2
+squash,215,183,15,198,10
+cantaloupe,212,106,25,131,0
+brussels sprouts,210,132,10,142,3
+egg whites,200,135,32,167,12
+cilantro,195,160,15,175,14
+roasted potatoes,189,138,16,154,17
+caesar salad,188,158,27,185,0
+millet,184,148,31,179,3
+pork,183,142,28,170,11
+sausage,182,85,10,95,18
+almonds,180,120,53,173,4
+basil,176,119,31,150,23
+blueberries,174,120,50,170,0
+chive,163,128,24,152,7
+lettuce,162,135,24,159,1
+green beans,161,135,23,158,0
+spinach (cooked),156,135,15,150,4
+rosemary,155,114,36,150,3
+chili,140,111,12,123,13
+tofu,139,67,6,73,2
+quinoa,139,123,12,135,2
+zucchini,138,108,21,129,5
+grapes,137,106,20,126,5
+corn on the cob,135,103,25,128,2
+salmon,133,115,13,128,4
+potatoes,127,41,7,48,6
+radishes,127,98,13,111,6
+soy sauce,123,111,11,122,0
+green onions,120,103,15,118,1
+parmesan cheese,115,98,10,108,0
+mustard greens,112,97,14,111,0
+watermelon,110,98,12,110,0
+chicken thighs,108,90,5,95,7
+yam,104,78,11,89,2
+orange,102,13,4,17,1
+eggplant,100,91,3,94,5
+asparagus,95,34,2,36,0
+cheese,93,41,2,43,5
+tortilla,93,22,0,22,2
+avocado,92,47,4,51,7
+cream,92,60,21,81,8
+pizza,91,70,16,86,0
+ginger,90,68,11,79,10
+corn,88,37,3,40,1
+walnuts,88,64,22,86,0
+vinaigrette,87,64,18,82,1
+steak,83,55,11,66,4
+cabbage,80,68,7,75,3
+honeydew melons,79,57,17,74,0
+strawberries,78,56,8,64,9
+ham,75,0,0,0,0
+pears,72,57,13,70,1
+raspberries,71,40,28,68,0
+oatmeal,70,10,1,11,2
+nuts,60,0,0,0,0
+chicken apple sausage,60,39,4,43,6
+lemon,58,0,0,0,1
+cranberries,58,55,3,58,0
+mayonnaise,58,45,10,55,3
+sour cream,58,49,2,51,4
+blackberries,57,39,15,54,0
+pepperoni pizza,56,49,6,55,0
+butter,56,33,12,45,11
+kiwi,54,0,0,0,0
+eggs,53,31,14,45,6
+hash browns,53,24,4,28,23
+caesar dressing,53,44,2,46,0
+chicken breast,53,39,13,52,0
+banana,51,0,0,0,3
+salsa,51,16,3,19,31
+sugar,50,43,7,50,0
+wine,49,45,3,48,0
+country rice,49,38,11,49,0
+granola,49,32,13,45,1
+potato chips,48,0,0,0,0
+croutons,45,41,1,42,0
+white wine,45,33,12,45,0
+oregano,45,33,12,45,0
+bread,44,0,1,1,1
+chickpeas,44,28,15,43,0
+celery,43,22,9,31,10
+shrimp,42,0,0,0,3
+greek yogurt,42,16,11,27,13
+pumpkin seeds,40,32,5,37,3
+figs,40,37,1,38,1
+artichokes,40,38,2,40,0
+bulgur,38,33,5,38,0
+feta cheese,38,28,5,33,0
+noodles,36,0,0,0,0
+turkey bacon,36,20,5,25,0
+pecans,36,29,7,36,0
+tomatillo,35,34,0,34,0
+orange juice,34,32,1,33,0
+snow peas,34,27,2,29,4
+milk,32,16,11,27,4
+deprecated,31,23,8,31,0
+fried rice,31,23,4,27,4
+chia seeds,31,17,11,28,2
+bean(seed),30,0,0,0,0
+jicama,30,27,0,27,1
+pasta,30,24,2,26,2
+nopales,29,27,0,27,0
+tatsoi,29,20,3,23,0
+mozzarella cheese,29,1,0,1,27
+bagels,28,20,6,26,0
+mandarin oranges,28,23,4,27,0
+grilled chicken,27,20,6,26,0
+couscous,26,24,1,25,0
+cream cheese,25,17,5,22,1
+goat cheese,25,19,4,23,2
+lentils,24,14,8,22,1
+white beans,23,23,0,23,0
+sun dried tomatoes,23,10,5,15,0
+ground turkey,19,10,8,18,0
+mangos,19,18,0,18,1
+turnips,19,18,0,18,0
+tuna,19,16,0,16,0
+chayote squash,18,16,2,18,0
+rice noodles,18,18,0,18,0
+celery root,18,15,1,16,2
+ketchup,16,11,5,16,0
+beets,16,14,1,15,1
+brownies,15,12,3,15,0
+wild rice,15,12,3,15,0
+hominy,14,10,2,12,0
+pickles,13,5,5,10,3
+black beans,13,12,1,13,0
+waffles,12,11,0,11,0
+cottage cheese,12,10,2,12,0
+bread crumbs,12,0,0,0,12
+garden salad,11,8,2,10,0
+yogurt,10,6,0,6,2
+pesto,10,7,1,8,1
+cookies,9,5,4,9,0
+blue cheese,9,9,0,9,0
+kimchi,8,8,0,8,0
+raisins,8,8,0,8,0
+flour,8,8,0,8,0
+vegetable oil,8,8,0,8,0
+buttermilk,8,8,0,8,0
+apple cider,8,0,0,0,7
+broth,8,0,0,0,7
+omelets,8,0,0,0,8
+water,8,0,0,0,7
+chilaquiles,7,4,0,4,0
+pilaf,7,4,3,7,0
+honey,7,0,0,0,7
+hummus,7,0,0,0,5
+dumplings,7,0,0,0,7
+mashed potatoes,7,0,0,0,7
+sunflower seeds,6,4,0,4,2
+tortilla chips,6,5,1,6,0
+chicken salad,6,5,0,5,0
+parsnips,6,6,0,6,0
+leeks,6,0,0,0,6
+multigrain bread,6,0,0,0,6
+sandwiches,5,5,0,5,0
+greek salad,5,5,0,5,0
+tuna salad,5,0,5,5,0
+turkey,5,0,0,0,5
+coleslaw,5,0,0,0,5
+flatbread,5,0,0,0,5
+brisket,5,0,0,0,5
+frozen yogurt,4,2,2,4,0
+biscuits,4,0,0,0,0
+seeds,4,0,0,0,4
+dates,4,0,0,0,4
+cereal,3,3,0,3,0
+grapefruit juice,3,3,0,3,0
+baby carrots,3,3,0,3,0
+tempeh,3,3,0,3,0
+roast chicken,3,0,0,0,0
+sourdough bread,3,0,0,0,3
+pistachios,3,0,0,0,3
+barley,3,0,0,0,3
+endive,3,0,0,0,3
+barbecue sauce,3,0,0,0,3
+collards,3,0,0,0,2
+plate only,2,1,1,2,0
+ice cream cones,2,2,0,2,0
+banana with peel,2,1,0,1,0
+fruit salad,2,2,0,2,0
+cod,2,2,0,2,0
+succotash,2,2,0,2,0
+pepperoni,2,2,0,2,0
+pasta salad,2,2,0,2,0
+pita bread,2,0,0,0,2
+spaghetti,2,0,0,0,2
+edamame,2,0,0,0,2
+cashews,2,0,0,0,2
+lasagna,2,0,0,0,2
+curries,2,0,0,0,2
+crepes,2,0,0,0,2
+orange with peel,1,1,0,1,0
+wheat bread,1,1,0,1,0
+toast,1,1,0,1,0
+syrup,1,1,0,1,0
+brown sugar,1,1,0,1,0
+lamb,1,0,0,0,1
+cheddar cheese,1,0,0,0,0
+pinto beans,1,0,0,0,1
+tacos,1,0,0,0,1
+jams,1,0,0,0,1
+teriyaki sauce,1,0,0,0,1
+poached eggs,1,0,0,0,1
+cornmeal,1,0,0,0,1
+oats,1,0,0,0,1
+almond milk,1,0,0,0,1

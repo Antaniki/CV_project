@@ -1,0 +1,45 @@
+# Configuration for Nutrition5k Dataset Preparation (RGB-only MVP)
+# Does NOT modify original manifest or official splits.
+
+preparation:
+  random_seed: 42
+  val_ratio: 0.15
+  # Consecutive dish_<timestamp> scans within this gap (seconds) are grouped
+  # together before splitting train -> train/val to prevent incremental-scan leakage.
+  scan_group_gap_seconds: 300
+
+recognition:
+  # Non-food or visually unobservable trace seasonings/condiments excluded from
+  # the overhead-RGB ingredient recognition taxonomy.
+  excluded_ingredients:
+    - "plate only"
+    - "olive oil"
+    - "salt"
+    - "pepper"
+    - "vinegar"
+    - "lemon juice"
+    - "sugar"
+    - "soy sauce"
+    - "garlic"
+  # Keep classes with at least `min_train_count` occurrences in prepared Cafe 1 train
+  # AND at least `min_val_count` in val AND `min_test_count` in test.
+  min_train_count: 30
+  min_val_count: 3
+  min_test_count: 3
+
+nutrition:
+  target_columns:
+    - "calories"
+    - "total_mass"
+    - "protein"
+    - "carbohydrate"
+    - "fat"
+  min_calories: 0.0001
+  min_total_mass: 0.0001
+  max_energy_density_kcal_per_g: 9.5
+
+segmentation:
+  # Suggested stratified candidate pool size per split for manual annotation (CVAT/Label Studio)
+  suggested_train_candidates: 200
+  suggested_val_candidates: 40
+  suggested_test_candidates: 60
