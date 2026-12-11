@@ -1,6 +1,6 @@
 # Dataset
 dataset/
-data/
+/data/
 
 # Checkpoints
 checkpoints/
