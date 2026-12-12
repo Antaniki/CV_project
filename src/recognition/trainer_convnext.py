@@ -86,6 +86,55 @@ def _build_checkpoint_metadata(
     }
 
 
+def _load_and_validate_resume_checkpoint(
+    resume_path: Path,
+    *,
+    device: str,
+    expected_backbone: str,
+    expected_num_classes: int,
+) -> dict[str, Any]:
+    """Load and validate a resume checkpoint strictly before model initialization."""
+    path = Path(resume_path)
+    if not path.is_file():
+        raise FileNotFoundError(f"Resume checkpoint not found: {path}")
+
+    try:
+        ckpt = torch.load(path, map_location=device, weights_only=False)
+    except Exception as exc:  # noqa: BLE001
+        raise RuntimeError(f"Failed to load resume checkpoint {path}: {exc}") from exc
+
+    if not isinstance(ckpt, dict):
+        raise ValueError(f"Invalid resume checkpoint {path}: expected dict, got {type(ckpt).__name__}")
+
+    required_keys = ("epoch", "model_state_dict", "optimizer_state_dict")
+    missing_keys = [k for k in required_keys if k not in ckpt]
+    if missing_keys:
+        raise ValueError(
+            f"Invalid resume checkpoint {path}: missing required key(s) {missing_keys}"
+        )
+
+    ckpt_cfg_model = (
+        ckpt.get("config", {}).get("model", {}) if isinstance(ckpt.get("config"), dict) else {}
+    )
+    ckpt_extra = ckpt.get("extra", {}) if isinstance(ckpt.get("extra"), dict) else {}
+
+    ckpt_backbone = ckpt_extra.get("backbone_name") or ckpt_cfg_model.get("backbone")
+    if ckpt_backbone is not None and ckpt_backbone != expected_backbone:
+        raise ValueError(
+            f"Resume checkpoint backbone mismatch in {path}: "
+            f"expected {expected_backbone!r}, got {ckpt_backbone!r}"
+        )
+
+    ckpt_num_classes = ckpt_extra.get("num_classes") or ckpt_cfg_model.get("num_classes")
+    if ckpt_num_classes is not None and int(ckpt_num_classes) != expected_num_classes:
+        raise ValueError(
+            f"Resume checkpoint num_classes mismatch in {path}: "
+            f"expected {expected_num_classes}, got {ckpt_num_classes}"
+        )
+
+    return ckpt
+
+
 def train_recognition_convnext_tiny(
     config: dict[str, Any],
     train_loader: DataLoader,
@@ -116,12 +165,23 @@ def train_recognition_convnext_tiny(
     rep_dir.mkdir(parents=True, exist_ok=True)
 
     num_classes = int(model_cfg.get("num_classes", 89))
+    backbone_name = str(model_cfg.get("backbone", "convnext_tiny"))
+
+    resume_ckpt: Optional[dict[str, Any]] = None
+    if resume_path is not None:
+        resume_ckpt = _load_and_validate_resume_checkpoint(
+            Path(resume_path),
+            device=env.device,
+            expected_backbone=backbone_name,
+            expected_num_classes=num_classes,
+        )
+
     use_pretrained = resolve_pretrained_flag(model_cfg, resume_path)
     model = ConvNeXtTinyRecognition(
         num_classes=num_classes,
         pretrained=use_pretrained,
         dropout=float(model_cfg.get("dropout", 0.2)),
-        backbone_name=str(model_cfg.get("backbone", "convnext_tiny")),
+        backbone_name=backbone_name,
     ).to(env.device)
 
     pos_weight = None
@@ -146,17 +206,16 @@ def train_recognition_convnext_tiny(
     best_val_f1 = -1.0
     no_improve = 0
     history: list[dict[str, Any]] = []
-    if resume_path is not None and resume_path.is_file():
-        ckpt = torch.load(resume_path, map_location=env.device, weights_only=False)
-        model.load_state_dict(ckpt["model_state_dict"])
-        optimizer.load_state_dict(ckpt["optimizer_state_dict"])
-        if scheduler is not None and ckpt.get("scheduler_state_dict") is not None:
-            scheduler.load_state_dict(ckpt["scheduler_state_dict"])
-        if grad_scaler is not None and ckpt.get("grad_scaler_state_dict") is not None:
-            grad_scaler.load_state_dict(ckpt["grad_scaler_state_dict"])
-        start_epoch = int(ckpt["epoch"]) + 1
-        best_val_f1 = float(ckpt.get("best_metric", -1.0))
-        no_improve = int(ckpt.get("extra", {}).get("no_improve", 0))
+    if resume_ckpt is not None:
+        model.load_state_dict(resume_ckpt["model_state_dict"], strict=True)
+        optimizer.load_state_dict(resume_ckpt["optimizer_state_dict"])
+        if scheduler is not None and resume_ckpt.get("scheduler_state_dict") is not None:
+            scheduler.load_state_dict(resume_ckpt["scheduler_state_dict"])
+        if grad_scaler is not None and resume_ckpt.get("grad_scaler_state_dict") is not None:
+            grad_scaler.load_state_dict(resume_ckpt["grad_scaler_state_dict"])
+        start_epoch = int(resume_ckpt["epoch"]) + 1
+        best_val_f1 = float(resume_ckpt.get("best_metric", -1.0))
+        no_improve = int(resume_ckpt.get("extra", {}).get("no_improve", 0))
         history = load_existing_history(rep_dir, start_epoch)
 
     default_thresh = float(eval_cfg.get("default_threshold", 0.5))
@@ -273,7 +332,7 @@ def train_recognition_convnext_tiny(
 
     # Load best checkpoint and run validation threshold ablation (same protocol as notebook 08)
     best_ckpt = torch.load(best_ckpt_path, map_location=env.device, weights_only=False)
-    model.load_state_dict(best_ckpt["model_state_dict"])
+    model.load_state_dict(best_ckpt["model_state_dict"], strict=True)
     _, val_true_best, val_prob_best = predict_recognition(
         model, val_loader, criterion, env.device
     )

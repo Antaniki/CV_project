@@ -9,7 +9,6 @@ import tempfile
 import types
 import unittest
 from pathlib import Path
-from unittest import mock
 
 import numpy as np
 import pandas as pd
@@ -47,7 +46,7 @@ class _StubConvNeXtBackbone(nn.Module):
 
 @contextlib.contextmanager
 def _stub_timm_module():
-    """Provide a lightweight `timm` stub when `timm` is not installed locally."""
+    """Provide a lightweight `timm` stub without disturbing other `sys.modules` entries."""
     created_calls: list[dict[str, object]] = []
     stub_timm = types.ModuleType("timm")
 
@@ -63,8 +62,16 @@ def _stub_timm_module():
         return _StubConvNeXtBackbone(num_features=768)
 
     stub_timm.create_model = create_model  # type: ignore[attr-defined]
-    with mock.patch.dict(sys.modules, {"timm": stub_timm}):
+    had_timm = "timm" in sys.modules
+    orig_timm = sys.modules.get("timm")
+    sys.modules["timm"] = stub_timm
+    try:
         yield created_calls
+    finally:
+        if had_timm:
+            sys.modules["timm"] = orig_timm  # type: ignore[assignment]
+        else:
+            sys.modules.pop("timm", None)
 
 
 def _write_dummy_rgb(root: Path, dish_id: str, size: int = 224) -> None:
@@ -89,9 +96,17 @@ class TestRecognitionConvNeXtTiny(unittest.TestCase):
         cls.dl_cfg["dataloader"]["batch_size"] = 2
 
     def test_no_fallback_when_timm_missing(self) -> None:
-        with mock.patch.dict(sys.modules, {"timm": None}):
+        had_timm = "timm" in sys.modules
+        orig_timm = sys.modules.get("timm")
+        sys.modules["timm"] = None  # type: ignore[assignment]
+        try:
             with self.assertRaises(ImportError):
                 ConvNeXtTinyRecognition(num_classes=89, pretrained=False)
+        finally:
+            if had_timm:
+                sys.modules["timm"] = orig_timm  # type: ignore[assignment]
+            else:
+                sys.modules.pop("timm", None)
 
     def test_forward_shape_sigmoid_range_and_bce_backward(self) -> None:
         with _stub_timm_module() as calls:
@@ -239,6 +254,132 @@ class TestRecognitionConvNeXtTiny(unittest.TestCase):
                 comp_df = pd.read_csv(comp["artifacts"]["test_comparison_csv"])
                 self.assertEqual(list(comp_df["model"]), ["EfficientNet-B0", "EfficientNet-B2", "ConvNeXt-Tiny"])
                 self.assertEqual(len(pd.read_csv(comp["artifacts"]["val_threshold_ablation_csv"])), 12)
+
+    def test_pretrained_false_fresh_train_and_invalid_resume_paths(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            rgb_root = tmp / "rgb"
+            ckpt_dir = tmp / "ckpts_cnx"
+            rep_dir = tmp / "reports_cnx"
+
+            datasets, _ = create_recognition_dataloaders(
+                self.dl_cfg, self.prepared_dir, image_root=rgb_root
+            )
+            mini_loaders = {}
+            for sp in ("train", "val"):
+                for idx in range(4):
+                    _write_dummy_rgb(rgb_root, datasets[sp].df.iloc[idx]["dish_id"])
+                mini_loaders[sp] = DataLoader(
+                    Subset(datasets[sp], [0, 1, 2, 3]), batch_size=2, shuffle=False
+                )
+
+            cfg = copy.deepcopy(self.cnx_cfg)
+            cfg["model"]["pretrained"] = False
+            cfg["training"]["epochs"] = 1
+            cfg["training"]["amp"] = False
+
+            with _stub_timm_module() as calls:
+                # 1. Fresh train with pretrained=false
+                train_recognition_convnext_tiny(
+                    cfg,
+                    mini_loaders["train"],
+                    mini_loaders["val"],
+                    checkpoint_dir=ckpt_dir,
+                    report_dir=rep_dir,
+                    resume_path=None,
+                    class_names=datasets["val"].class_names,
+                    grad_accum_steps=1,
+                )
+                self.assertFalse(calls[0]["pretrained"])
+
+                # 2. Resume with non-existent path -> FileNotFoundError
+                with self.assertRaises(FileNotFoundError):
+                    train_recognition_convnext_tiny(
+                        cfg,
+                        mini_loaders["train"],
+                        mini_loaders["val"],
+                        checkpoint_dir=ckpt_dir,
+                        report_dir=rep_dir,
+                        resume_path=tmp / "missing_latest.pt",
+                        class_names=datasets["val"].class_names,
+                        grad_accum_steps=1,
+                    )
+
+                # 3. Resume with corrupt bytes -> RuntimeError
+                corrupt_ckpt = tmp / "corrupt.pt"
+                corrupt_ckpt.write_bytes(b"not a valid torch checkpoint")
+                with self.assertRaises(RuntimeError):
+                    train_recognition_convnext_tiny(
+                        cfg,
+                        mini_loaders["train"],
+                        mini_loaders["val"],
+                        checkpoint_dir=ckpt_dir,
+                        report_dir=rep_dir,
+                        resume_path=corrupt_ckpt,
+                        class_names=datasets["val"].class_names,
+                        grad_accum_steps=1,
+                    )
+
+                # 4. Resume with missing required keys -> ValueError
+                incomplete_ckpt = tmp / "incomplete.pt"
+                torch.save({"epoch": 1}, incomplete_ckpt)
+                with self.assertRaises(ValueError):
+                    train_recognition_convnext_tiny(
+                        cfg,
+                        mini_loaders["train"],
+                        mini_loaders["val"],
+                        checkpoint_dir=ckpt_dir,
+                        report_dir=rep_dir,
+                        resume_path=incomplete_ckpt,
+                        class_names=datasets["val"].class_names,
+                        grad_accum_steps=1,
+                    )
+
+                # 5. Resume with wrong backbone metadata -> ValueError
+                wrong_backbone_ckpt = tmp / "wrong_backbone.pt"
+                torch.save(
+                    {
+                        "epoch": 1,
+                        "model_state_dict": {},
+                        "optimizer_state_dict": {},
+                        "extra": {"backbone_name": "efficientnet_b0", "num_classes": 89},
+                    },
+                    wrong_backbone_ckpt,
+                )
+                with self.assertRaises(ValueError):
+                    train_recognition_convnext_tiny(
+                        cfg,
+                        mini_loaders["train"],
+                        mini_loaders["val"],
+                        checkpoint_dir=ckpt_dir,
+                        report_dir=rep_dir,
+                        resume_path=wrong_backbone_ckpt,
+                        class_names=datasets["val"].class_names,
+                        grad_accum_steps=1,
+                    )
+
+                # 6. Resume with mismatched state_dict keys -> RuntimeError (strict=True)
+                bad_sd_ckpt = tmp / "bad_state_dict.pt"
+                torch.save(
+                    {
+                        "epoch": 1,
+                        "model_state_dict": {"nonexistent.weight": torch.zeros(1)},
+                        "optimizer_state_dict": {},
+                        "extra": {"backbone_name": "convnext_tiny", "num_classes": 89},
+                    },
+                    bad_sd_ckpt,
+                )
+                with self.assertRaises(RuntimeError):
+                    train_recognition_convnext_tiny(
+                        cfg,
+                        mini_loaders["train"],
+                        mini_loaders["val"],
+                        checkpoint_dir=ckpt_dir,
+                        report_dir=rep_dir,
+                        resume_path=bad_sd_ckpt,
+                        class_names=datasets["val"].class_names,
+                        grad_accum_steps=1,
+                    )
 
 
 if __name__ == "__main__":

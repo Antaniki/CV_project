@@ -75,6 +75,32 @@ def detect_runtime_environment(request_amp: bool = True) -> RuntimeEnvironment:
     )
 
 
+def resolve_pretrained_flag(
+    model_cfg: dict[str, Any],
+    resume_path: Optional[Path] = None,
+) -> bool:
+    """Disable remote pretrained weight downloads when resuming from a local checkpoint."""
+    if resume_path is not None and Path(resume_path).is_file():
+        return False
+    return bool(model_cfg.get("pretrained", True))
+
+
+def load_model_from_checkpoint(
+    checkpoint_path: Path,
+    *,
+    model_cls: type[torch.nn.Module],
+    model_kwargs: Optional[dict[str, Any]] = None,
+    device: str = "cpu",
+) -> tuple[torch.nn.Module, dict[str, Any]]:
+    """Instantiate model with pretrained=False and load checkpoint weights offline."""
+    ckpt = torch.load(checkpoint_path, map_location=device, weights_only=False)
+    kwargs = dict(model_kwargs or {})
+    kwargs["pretrained"] = False
+    model = model_cls(**kwargs).to(device)
+    model.load_state_dict(ckpt["model_state_dict"])
+    return model, ckpt
+
+
 def save_checkpoint(
     path: Path,
     *,
