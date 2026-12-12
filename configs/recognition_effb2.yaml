@@ -1,0 +1,59 @@
+# EfficientNet-B2 Configuration for Multi-label Food/Ingredient Recognition
+# Separate from EfficientNet-B0 baseline; uses identical 89-class taxonomy and splits.
+
+experiment:
+  name: "recognition_effb2_asl"
+  seed: 42
+
+paths:
+  dataloader_config: "configs/dataloader.yaml"
+  prepared_dir: "/content/drive/MyDrive/CV_project/dataset/nutrition5k/prepared"
+  rgb_dir: "/content/drive/MyDrive/CV_project/dataset/nutrition5k/rgb"
+  cache_rgb_dir: "/content/cache/nutrition5k/rgb"
+  checkpoint_dir: "/content/drive/MyDrive/CV_project/checkpoints/recognition_effb2"
+  report_dir: "/content/drive/MyDrive/CV_project/reports/recognition_effb2"
+
+image:
+  input_size: 260
+
+augmentation:
+  # Overhead food plates are invariant to 2D flips and moderate rotation
+  random_resized_crop_scale: [0.75, 1.0]
+  horizontal_flip_prob: 0.5
+  vertical_flip_prob: 0.5
+  rotation_degrees: 30
+  color_jitter:
+    brightness: 0.2
+    contrast: 0.2
+    saturation: 0.2
+    hue: 0.04
+
+model:
+  backbone: "efficientnet_b2"
+  pretrained: true
+  num_classes: 89
+  dropout: 0.3
+
+training:
+  epochs: 25
+  effective_batch_size: 32
+  t4_vram_threshold_gb: 16.5
+  t4_micro_batch_size: 16
+  learning_rate: 0.00025
+  weight_decay: 0.0001
+  optimizer: "adamw"
+  scheduler: "cosine"
+  early_stopping_patience: 6
+  loss_type: "asymmetric"  # "asymmetric" or "bce_weighted"
+  asymmetric_loss:
+    gamma_neg: 4.0
+    gamma_pos: 1.0
+    clip: 0.05
+  max_pos_weight: 20.0
+  amp: true
+
+evaluation:
+  default_threshold: 0.5
+  threshold_mode: "per_class"  # "global" or "per_class" (always tuned on val ONLY)
+  min_val_support_for_per_class: 5
+  threshold_candidates: [0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7]

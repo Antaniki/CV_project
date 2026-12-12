@@ -128,6 +128,7 @@ def build_rgb_transforms(
     cfg = aug_config or {}
     scale = tuple(cfg.get("random_resized_crop_scale", (0.85, 1.0)))
     flip_p = float(cfg.get("horizontal_flip_prob", 0.5))
+    vflip_p = float(cfg.get("vertical_flip_prob", 0.0))
     rot_deg = float(cfg.get("rotation_degrees", 15.0))
     cj = cfg.get("color_jitter", {})
 
@@ -137,6 +138,8 @@ def build_rgb_transforms(
                 _tv_transforms.RandomResizedCrop(input_size, scale=scale),
                 _tv_transforms.RandomHorizontalFlip(p=flip_p),
             ]
+            if vflip_p > 0:
+                ops.append(_tv_transforms.RandomVerticalFlip(p=vflip_p))
             if rot_deg > 0:
                 ops.append(_tv_transforms.RandomRotation(degrees=rot_deg))
             if cj:
@@ -169,6 +172,12 @@ def build_rgb_transforms(
             _RandomResizedCrop(input_size, scale=scale),
             _RandomHorizontalFlip(p=flip_p),
         ]
+        if vflip_p > 0:
+            ops_fb.append(
+                lambda img, p=vflip_p: img.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+                if random.random() < p
+                else img
+            )
         if rot_deg > 0:
             ops_fb.append(_RandomRotation(degrees=rot_deg))
         if cj:
