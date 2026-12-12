@@ -1,0 +1,3 @@
+model,threshold_strategy,val_macro_f1,val_micro_f1,test_macro_f1,test_micro_f1,test_macro_precision,test_macro_recall,zero_f1_classes
+EfficientNet-B0,global_0.20,0.421341,0.531076,0.444045,0.53824,0.459192,0.490105,8
+EfficientNet-B2,per_class_min_sup_5,0.540124,0.609577,0.480143,0.528836,0.478233,0.566679,4

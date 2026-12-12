@@ -17,6 +17,7 @@ from src.evaluation.regression_metrics import compute_nutrition_metrics
 from src.nutrition.model import DEFAULT_TARGETS, EfficientNetB0Nutrition
 from src.training.common import (
     detect_runtime_environment,
+    load_existing_history,
     save_checkpoint,
     save_training_artifacts,
     seed_everything,
@@ -130,6 +131,7 @@ def train_nutrition_baseline(
             grad_scaler.load_state_dict(ckpt["grad_scaler_state_dict"])
         start_epoch = int(ckpt["epoch"]) + 1
         best_val_mae = float(ckpt.get("best_metric", float("inf")))
+        history = load_existing_history(rep_dir, start_epoch)
 
     patience = int(train_cfg.get("early_stopping_patience", 6))
     no_improve = 0

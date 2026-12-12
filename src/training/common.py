@@ -105,6 +105,18 @@ def save_checkpoint(
     return path
 
 
+def load_existing_history(report_dir: Path, start_epoch: int) -> list[dict[str, Any]]:
+    """Load prior epochs (< start_epoch) from history.json when resuming."""
+    hist_path = report_dir / "history.json"
+    if not hist_path.is_file():
+        return []
+    try:
+        rows = json.loads(hist_path.read_text(encoding="utf-8"))
+        return [r for r in rows if int(r.get("epoch", 0)) < start_epoch]
+    except Exception:  # noqa: BLE001
+        return []
+
+
 def save_training_artifacts(
     *,
     report_dir: Path,

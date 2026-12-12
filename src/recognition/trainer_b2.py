@@ -22,6 +22,7 @@ from src.recognition.trainer import _compute_pos_weights, predict_recognition
 from src.training.common import (
     RuntimeEnvironment,
     detect_runtime_environment,
+    load_existing_history,
     save_checkpoint,
     save_training_artifacts,
     seed_everything,
@@ -123,6 +124,7 @@ def train_recognition_effb2(
             grad_scaler.load_state_dict(ckpt["grad_scaler_state_dict"])
         start_epoch = int(ckpt["epoch"]) + 1
         best_val_f1 = float(ckpt.get("best_metric", -1.0))
+        history = load_existing_history(rep_dir, start_epoch)
 
     default_thresh = float(eval_cfg.get("default_threshold", 0.5))
     patience = int(train_cfg.get("early_stopping_patience", 6))

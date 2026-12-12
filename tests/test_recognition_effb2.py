@@ -144,7 +144,7 @@ class TestRecognitionEffB2(unittest.TestCase):
                 class_names=datasets["train"].class_names,
                 grad_accum_steps=2,
             )
-            self.assertEqual(res2["history"][0]["epoch"], 2)
+            self.assertEqual([r["epoch"] for r in res2["history"]], [1, 2])
 
 
 if __name__ == "__main__":

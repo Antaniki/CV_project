@@ -119,7 +119,7 @@ class TestEffB0Baselines(unittest.TestCase):
                 resume_path=ckpt_dir / "latest.pt",
                 class_names=datasets["train"].class_names,
             )
-            self.assertEqual(res2["history"][0]["epoch"], 2)
+            self.assertEqual([r["epoch"] for r in res2["history"]], [1, 2])
 
     def test_nutrition_one_epoch_smoke_and_resume(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
