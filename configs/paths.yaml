@@ -1,0 +1,19 @@
+# Shared environment-aware path configuration for Kaggle, Colab, and Local.
+# Runtime resolution is handled by `src/utils/paths.py` and can be overridden via
+# CV_ENV, CV_INPUT_ROOT, CV_OUTPUT_ROOT, CV_DATASET_DIR, CV_RGB_DIR,
+# CV_PREPARED_DIR, CV_CACHE_DIR, CV_INPUT_CHECKPOINTS_DIR,
+# CV_OUTPUT_CHECKPOINTS_DIR, CV_OUTPUT_REPORTS_DIR.
+
+environments:
+  kaggle:
+    input_root: "/kaggle/input/cv-project"
+    output_root: "/kaggle/working/outputs"
+    cache_dir: "/kaggle/working/cache/nutrition5k"
+  colab:
+    drive_mount_point: "/content/drive"
+    project_dir: "/content/drive/MyDrive/CV_project"
+    cache_dir: "/content/cache/nutrition5k"
+  local:
+    input_root: "."
+    output_root: "."
+    cache_dir: "data_local/cache/nutrition5k"
