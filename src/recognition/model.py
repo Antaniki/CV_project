@@ -130,3 +130,65 @@ class EfficientNetB2Recognition(nn.Module):
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         features = self.backbone(x)
         return self.head(features)
+
+
+def build_convnext_tiny_backbone(
+    model_name: str = "convnext_tiny",
+    *,
+    pretrained: bool = True,
+) -> tuple[nn.Module, int, str]:
+    """Create a ConvNeXt-Tiny feature extractor via `timm` without any fallback."""
+    if model_name != "convnext_tiny":
+        raise ValueError(f"Unsupported ConvNeXt backbone: {model_name!r}; expected 'convnext_tiny'")
+
+    try:
+        import timm
+    except ImportError as exc:
+        raise ImportError(
+            "ConvNeXt-Tiny requires `timm` (`pip install timm`). "
+            "Silent fallback backbone is disabled."
+        ) from exc
+
+    try:
+        backbone = timm.create_model(
+            model_name,
+            pretrained=pretrained,
+            num_classes=0,
+            global_pool="avg",
+        )
+    except Exception as exc:  # noqa: BLE001
+        raise RuntimeError(
+            f"Failed to initialize `timm` backbone {model_name!r} (pretrained={pretrained}): {exc}"
+        ) from exc
+
+    feat_dim = int(getattr(backbone, "num_features", 768))
+    return backbone, feat_dim, f"timm:{model_name}"
+
+
+class ConvNeXtTinyRecognition(nn.Module):
+    """ConvNeXt-Tiny multi-label classifier outputting raw logits for `num_classes`."""
+
+    architecture_name: str = "ConvNeXtTinyRecognition"
+
+    def __init__(
+        self,
+        num_classes: int = 89,
+        *,
+        pretrained: bool = True,
+        dropout: float = 0.2,
+        backbone_name: str = "convnext_tiny",
+    ) -> None:
+        super().__init__()
+        self.backbone_name = backbone_name
+        self.num_classes = int(num_classes)
+        self.backbone, feat_dim, self.backbone_source = build_convnext_tiny_backbone(
+            backbone_name, pretrained=pretrained
+        )
+        self.head = nn.Sequential(
+            nn.Dropout(p=dropout),
+            nn.Linear(feat_dim, num_classes),
+        )
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        features = self.backbone(x)
+        return self.head(features)
