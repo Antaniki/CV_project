@@ -1,0 +1,56 @@
+# N3: Ingredient-Informed ConvNeXt-Tiny Multi-task Learning (89-class Recognition + 5 Nutrition targets)
+# Primary research experiment using identical split, resolution, normalization, scaler, and regression loss as N1/N2.
+
+experiment:
+  name: "nutrition_convnext_multitask"
+  seed: 42
+
+paths:
+  dataloader_config: "configs/dataloader.yaml"
+  prepared_dir: "/content/drive/MyDrive/CV_project/dataset/nutrition5k/prepared"
+  rgb_dir: "/content/drive/MyDrive/CV_project/dataset/nutrition5k/rgb"
+  cache_rgb_dir: "/content/cache/nutrition5k/rgb"
+  checkpoint_dir: "/content/drive/MyDrive/CV_project/checkpoints/nutrition_convnext_multitask"
+  report_dir: "/content/drive/MyDrive/CV_project/reports/nutrition_convnext_multitask"
+  recognition_checkpoint: "/content/drive/MyDrive/CV_project/checkpoints/recognition_convnext_tiny/best.pt"
+
+image:
+  input_size: 224
+  imagenet_mean: [0.485, 0.456, 0.406]
+  imagenet_std: [0.229, 0.224, 0.225]
+
+model:
+  architecture: "ConvNeXtTinyMultitaskNutrition"
+  backbone: "convnext_tiny"
+  pretrained: true
+  init_from_recognition_checkpoint: true
+  require_recognition_checkpoint: false
+  num_classes: 89
+  dropout: 0.2
+  head_hidden_dim: 256
+  target_columns:
+    - "calories"
+    - "total_mass"
+    - "protein"
+    - "carbohydrate"
+    - "fat"
+
+training:
+  epochs: 25
+  batch_size: 32
+  effective_batch_size: 32
+  t4_vram_threshold_gb: 16.5
+  t4_micro_batch_size: 16
+  learning_rate: 0.00015
+  weight_decay: 0.0001
+  optimizer: "adamw"
+  scheduler: "cosine"
+  early_stopping_patience: 6
+  grad_clip_norm: 1.0
+  target_transform: "zscore"
+  loss_type: "smooth_l1"
+  smooth_l1_beta: 1.0
+  loss_weights: [1.0, 1.0, 1.0, 1.0, 1.0]
+  nutrition_loss_weight: 1.0
+  recognition_loss_weight: 0.5
+  amp: true

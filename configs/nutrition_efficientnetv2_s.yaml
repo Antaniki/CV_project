@@ -1,0 +1,50 @@
+# N2: EfficientNetV2-S Direct Multi-task Regression for Nutrition Estimation
+# Controlled comparison against N0 (EfficientNet-B0), N1 (ConvNeXt-Tiny), and N3 (Multitask).
+
+experiment:
+  name: "nutrition_efficientnetv2_s"
+  seed: 42
+
+paths:
+  dataloader_config: "configs/dataloader.yaml"
+  prepared_dir: "/content/drive/MyDrive/CV_project/dataset/nutrition5k/prepared"
+  rgb_dir: "/content/drive/MyDrive/CV_project/dataset/nutrition5k/rgb"
+  cache_rgb_dir: "/content/cache/nutrition5k/rgb"
+  checkpoint_dir: "/content/drive/MyDrive/CV_project/checkpoints/nutrition_efficientnetv2_s"
+  report_dir: "/content/drive/MyDrive/CV_project/reports/nutrition_efficientnetv2_s"
+
+image:
+  input_size: 224
+  imagenet_mean: [0.485, 0.456, 0.406]
+  imagenet_std: [0.229, 0.224, 0.225]
+
+model:
+  architecture: "EfficientNetV2SNutrition"
+  backbone: "tf_efficientnetv2_s"
+  pretrained: true
+  dropout: 0.2
+  head_hidden_dim: 256
+  target_columns:
+    - "calories"
+    - "total_mass"
+    - "protein"
+    - "carbohydrate"
+    - "fat"
+
+training:
+  epochs: 25
+  batch_size: 32
+  effective_batch_size: 32
+  t4_vram_threshold_gb: 16.5
+  t4_micro_batch_size: 16
+  learning_rate: 0.00015
+  weight_decay: 0.0001
+  optimizer: "adamw"
+  scheduler: "cosine"
+  early_stopping_patience: 6
+  grad_clip_norm: 1.0
+  target_transform: "zscore"
+  loss_type: "smooth_l1"
+  smooth_l1_beta: 1.0
+  loss_weights: [1.0, 1.0, 1.0, 1.0, 1.0]
+  amp: true
