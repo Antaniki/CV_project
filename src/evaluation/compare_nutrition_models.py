@@ -25,7 +25,8 @@ from src.evaluation.regression_metrics import (
 )
 from src.nutrition.model import build_nutrition_model
 from src.nutrition.trainer import _weighted_smooth_l1_loss
-from src.nutrition.trainer_experiments import _extract_nutrition_output
+from src.nutrition.trainer_experiments import _build_amp_autocast_context, _extract_nutrition_output
+from src.training.common import detect_runtime_environment
 
 
 def _read_training_summary_or_history(
@@ -196,6 +197,7 @@ def evaluate_nutrition_model_on_test(
     device: str = "cpu",
     loss_weights: Sequence[float] = (1.0, 1.0, 1.0, 1.0, 1.0),
     smooth_l1_beta: float = 1.0,
+    amp_dtype: Optional[torch.dtype] = None,
 ) -> dict[str, Any]:
     """Run one-shot test evaluation with synchronized inference timing and inverse transform."""
     model.eval()
@@ -218,11 +220,13 @@ def evaluate_nutrition_model_on_test(
         scaled_targets = batch["targets"].to(device, non_blocking=True)
         raw_targets = batch["raw_targets"].cpu().numpy()
 
-        scaled_preds = _extract_nutrition_output(model(images))
+        with _build_amp_autocast_context(device, amp_dtype):
+            scaled_preds = _extract_nutrition_output(model(images))
+        scaled_preds_fp32 = scaled_preds.float()
         loss = _weighted_smooth_l1_loss(
-            scaled_preds, scaled_targets, weights_t, beta=smooth_l1_beta
+            scaled_preds_fp32, scaled_targets.float(), weights_t.float(), beta=smooth_l1_beta
         )
-        raw_preds = scaler.inverse_transform_tensor(scaled_preds.detach().cpu()).numpy()
+        raw_preds = scaler.inverse_transform_tensor(scaled_preds_fp32.detach().cpu()).numpy()
 
         bs = images.size(0)
         total_loss += float(loss.item()) * bs
@@ -230,7 +234,7 @@ def evaluate_nutrition_model_on_test(
         all_raw_true.append(raw_targets)
         all_raw_pred.append(raw_preds)
         all_scaled_true.append(scaled_targets.detach().cpu().numpy())
-        all_scaled_pred.append(scaled_preds.detach().cpu().numpy())
+        all_scaled_pred.append(scaled_preds_fp32.detach().cpu().numpy())
         all_ids.extend(list(batch["dish_id"]))
 
     if str(device).startswith("cuda") and torch.cuda.is_available():
@@ -352,6 +356,11 @@ def run_nutrition_model_comparison(
         num_params = sum(p.numel() for p in model.parameters())
         train_meta = _read_training_summary_or_history(rep_dir, ckpt)
         train_cfg = cfg.get("training", {})
+        eval_amp_dtype = (
+            detect_runtime_environment(request_amp=bool(train_cfg.get("amp", True))).torch_dtype()
+            if str(device).startswith("cuda")
+            else None
+        )
 
         eval_out = evaluate_nutrition_model_on_test(
             model,
@@ -360,6 +369,7 @@ def run_nutrition_model_comparison(
             device=device,
             loss_weights=train_cfg.get("loss_weights", [1.0] * len(target_names)),
             smooth_l1_beta=float(train_cfg.get("smooth_l1_beta", 1.0)),
+            amp_dtype=eval_amp_dtype,
         )
 
         if reference_test_ids is None:

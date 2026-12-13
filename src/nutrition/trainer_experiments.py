@@ -324,6 +324,12 @@ def _build_nutrition_checkpoint_metadata(
     return meta
 
 
+def _build_amp_autocast_context(device: str, amp_dtype: Optional[torch.dtype]) -> Any:
+    if amp_dtype is not None and str(device).startswith("cuda"):
+        return torch.amp.autocast("cuda", dtype=amp_dtype)
+    return contextlib.nullcontext()
+
+
 @torch.no_grad()
 def predict_nutrition_experiment(
     model: nn.Module,
@@ -332,8 +338,10 @@ def predict_nutrition_experiment(
     loss_weights: torch.Tensor,
     beta: float,
     device: str,
+    *,
+    amp_dtype: Optional[torch.dtype] = None,
 ) -> tuple[float, np.ndarray, np.ndarray, np.ndarray, np.ndarray, list[str]]:
-    """Evaluate nutrition regression head (and return scaled + raw predictions/targets and IDs)."""
+    """Evaluate nutrition regression head using the active precision, returning FP32 metrics."""
     model.eval()
     total_loss = 0.0
     total_samples = 0
@@ -348,9 +356,13 @@ def predict_nutrition_experiment(
         scaled_targets = batch["targets"].to(device, non_blocking=True)
         raw_targets = batch["raw_targets"].cpu().numpy()
 
-        scaled_preds = _extract_nutrition_output(model(images))
-        loss = _weighted_smooth_l1_loss(scaled_preds, scaled_targets, loss_weights, beta=beta)
-        raw_preds = scaler.inverse_transform_tensor(scaled_preds.detach().cpu()).numpy()
+        with _build_amp_autocast_context(device, amp_dtype):
+            scaled_preds = _extract_nutrition_output(model(images))
+        scaled_preds_fp32 = scaled_preds.float()
+        loss = _weighted_smooth_l1_loss(
+            scaled_preds_fp32, scaled_targets.float(), loss_weights.float(), beta=beta
+        )
+        raw_preds = scaler.inverse_transform_tensor(scaled_preds_fp32.detach().cpu()).numpy()
 
         bs = images.size(0)
         total_loss += float(loss.item()) * bs
@@ -358,7 +370,7 @@ def predict_nutrition_experiment(
         all_raw_true.append(raw_targets)
         all_raw_pred.append(raw_preds)
         all_scaled_true.append(scaled_targets.detach().cpu().numpy())
-        all_scaled_pred.append(scaled_preds.detach().cpu().numpy())
+        all_scaled_pred.append(scaled_preds_fp32.detach().cpu().numpy())
         all_ids.extend(list(batch["dish_id"]))
 
     avg_loss = total_loss / max(total_samples, 1)
@@ -540,21 +552,21 @@ def train_nutrition_experiment(
             images = batch["image"].to(env.device, non_blocking=True)
             targets = batch["targets"].to(env.device, non_blocking=True)
 
-            amp_ctx = (
-                torch.amp.autocast("cuda", dtype=env.torch_dtype())
-                if env.amp_enabled
-                else contextlib.nullcontext()
+            amp_ctx = _build_amp_autocast_context(
+                env.device, env.torch_dtype() if env.amp_enabled else None
             )
             with amp_ctx:
                 out = model(images)
-                nutr_preds = _extract_nutrition_output(out)
-                nutr_loss = _weighted_smooth_l1_loss(nutr_preds, targets, loss_weights, beta=beta)
+                nutr_preds = _extract_nutrition_output(out).float()
+                nutr_loss = _weighted_smooth_l1_loss(
+                    nutr_preds, targets.float(), loss_weights.float(), beta=beta
+                )
                 if is_multitask:
                     assert isinstance(out, dict)
                     recog_targets = batch["recognition_labels"].to(env.device, non_blocking=True)
                     recog_mask = batch["recognition_mask"].to(env.device, non_blocking=True)
                     recog_loss, valid_cnt = compute_masked_recognition_loss(
-                        out["recognition_logits"],
+                        out["recognition_logits"].float(),
                         recog_targets,
                         recog_mask,
                         recog_criterion,
@@ -604,8 +616,17 @@ def train_nutrition_experiment(
             train_recog_loss_sum / train_recog_valid_samples if train_recog_valid_samples > 0 else None
         )
 
+        val_amp_dtype = env.torch_dtype() if env.amp_enabled else None
         val_loss, val_true_raw, val_pred_raw, val_true_scaled, val_pred_scaled, _ = (
-            predict_nutrition_experiment(model, val_loader, scaler, loss_weights, beta, env.device)
+            predict_nutrition_experiment(
+                model,
+                val_loader,
+                scaler,
+                loss_weights,
+                beta,
+                env.device,
+                amp_dtype=val_amp_dtype,
+            )
         )
         val_m = compute_nutrition_metrics(
             val_true_raw,
@@ -686,10 +707,13 @@ def train_nutrition_experiment(
     total_training_seconds = round(time.time() - train_start_wall, 2)
 
     # Load best checkpoint for final validation & optional test evaluation
+    eval_amp_dtype = env.torch_dtype() if env.amp_enabled else None
     best_ckpt = torch.load(best_ckpt_path, map_location=env.device, weights_only=False)
     model.load_state_dict(best_ckpt["model_state_dict"], strict=True)
     _, val_true_best, val_pred_best, val_true_s_best, val_pred_s_best, _ = (
-        predict_nutrition_experiment(model, val_loader, scaler, loss_weights, beta, env.device)
+        predict_nutrition_experiment(
+            model, val_loader, scaler, loss_weights, beta, env.device, amp_dtype=eval_amp_dtype
+        )
     )
     best_val_metrics = compute_nutrition_metrics(
         val_true_best,
@@ -707,7 +731,9 @@ def train_nutrition_experiment(
             torch.cuda.synchronize()
         t_inf0 = time.perf_counter()
         test_loss, test_true_raw, test_pred_raw, test_true_s, test_pred_s, _ = (
-            predict_nutrition_experiment(model, test_loader, scaler, loss_weights, beta, env.device)
+            predict_nutrition_experiment(
+                model, test_loader, scaler, loss_weights, beta, env.device, amp_dtype=eval_amp_dtype
+            )
         )
         if env.device == "cuda":
             torch.cuda.synchronize()

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import random
+import re
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Optional
@@ -12,6 +13,10 @@ import numpy as np
 import pandas as pd
 import torch
 import yaml
+
+_NON_BF16_GPU_NAME_RE = re.compile(
+    r"\b(?:tesla\s+)?(?:t4|v100|p100|p40|p4|k80|k40|m60|titan\s+v|t400|t600|t1000)\b"
+)
 
 
 @dataclass(frozen=True)
@@ -39,8 +44,37 @@ def seed_everything(seed: int = 42) -> None:
         torch.cuda.manual_seed_all(seed)
 
 
+def _supports_native_bf16(gpu_name: str) -> bool:
+    """Return True only when the CUDA device natively supports BF16 Tensor Cores (SM >= 8.0).
+
+    Explicitly excludes Turing/older GPUs such as Tesla T4 (SM 7.5), where
+    `torch.cuda.is_bf16_supported()` on PyTorch 2.x + CUDA 13 may return True via
+    emulation while cuDNN fails at runtime with engine-not-found errors.
+    """
+    if _NON_BF16_GPU_NAME_RE.search(gpu_name.lower()):
+        return False
+
+    get_cap = getattr(torch.cuda, "get_device_capability", None)
+    if callable(get_cap):
+        try:
+            major, _minor = get_cap(0)
+            if int(major) < 8:
+                return False
+        except Exception:  # noqa: BLE001
+            pass
+
+    bf16_fn = getattr(torch.cuda, "is_bf16_supported", None)
+    if not callable(bf16_fn):
+        return False
+
+    try:
+        return bool(bf16_fn(including_emulation=False))
+    except TypeError:
+        return bool(bf16_fn())
+
+
 def detect_runtime_environment(request_amp: bool = True) -> RuntimeEnvironment:
-    """Detect actual GPU/CPU and select safe AMP dtype without assuming A100."""
+    """Detect actual GPU/CPU and select safe AMP dtype (FP16 on T4, BF16 only on native SM >= 8.0)."""
     if not torch.cuda.is_available():
         return RuntimeEnvironment(
             device="cpu",
@@ -63,7 +97,7 @@ def detect_runtime_environment(request_amp: bool = True) -> RuntimeEnvironment:
             use_grad_scaler=False,
         )
 
-    bf16_ok = bool(getattr(torch.cuda, "is_bf16_supported", lambda: False)())
+    bf16_ok = _supports_native_bf16(gpu_name)
     amp_dtype = "bfloat16" if bf16_ok else "float16"
     return RuntimeEnvironment(
         device="cuda",

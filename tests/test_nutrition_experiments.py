@@ -11,6 +11,7 @@ import tempfile
 import types
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 import pandas as pd
@@ -48,6 +49,7 @@ from src.nutrition.trainer_experiments import (
     train_nutrition_experiment,
 )
 from src.recognition.model import ConvNeXtTinyRecognition
+from src.training.common import RuntimeEnvironment, detect_runtime_environment
 
 
 class _StubBackbone(nn.Module):
@@ -706,6 +708,178 @@ class TestNutritionExperiments(unittest.TestCase):
         self.assertGreaterEqual(len(code_cells), 5)
         for c in code_cells:
             ast.parse("".join(c["source"]))
+
+    def test_amp_precision_selection_t4_bf16_gpu_and_cpu(self) -> None:
+        # 1. CPU -> FP32 (amp disabled)
+        with mock.patch("torch.cuda.is_available", return_value=False):
+            cpu_env = detect_runtime_environment(request_amp=True)
+            self.assertEqual(cpu_env.device, "cpu")
+            self.assertFalse(cpu_env.amp_enabled)
+            self.assertIsNone(cpu_env.amp_dtype)
+            self.assertIsNone(cpu_env.torch_dtype())
+            self.assertFalse(cpu_env.use_grad_scaler)
+
+        # 2. Tesla T4 (SM 7.5) -> MUST select FP16 + GradScaler even if is_bf16_supported() is True
+        t4_props = types.SimpleNamespace(total_memory=int(14.56 * (1024 ** 3)))
+        with (
+            mock.patch("torch.cuda.is_available", return_value=True),
+            mock.patch("torch.cuda.get_device_name", return_value="Tesla T4"),
+            mock.patch("torch.cuda.get_device_properties", return_value=t4_props),
+            mock.patch("torch.cuda.get_device_capability", return_value=(7, 5)),
+            mock.patch("torch.cuda.is_bf16_supported", return_value=True),
+        ):
+            t4_env = detect_runtime_environment(request_amp=True)
+            self.assertEqual(t4_env.device, "cuda")
+            self.assertEqual(t4_env.gpu_name, "Tesla T4")
+            self.assertTrue(t4_env.amp_enabled)
+            self.assertEqual(t4_env.amp_dtype, "float16")
+            self.assertEqual(t4_env.torch_dtype(), torch.float16)
+            self.assertTrue(t4_env.use_grad_scaler)
+
+            t4_fp32_env = detect_runtime_environment(request_amp=False)
+            self.assertFalse(t4_fp32_env.amp_enabled)
+            self.assertIsNone(t4_fp32_env.amp_dtype)
+            self.assertFalse(t4_fp32_env.use_grad_scaler)
+
+        # 3. Pre-Ampere SM 7.0 (e.g., V100) -> FP16 + GradScaler
+        v100_props = types.SimpleNamespace(total_memory=16 * (1024 ** 3))
+        with (
+            mock.patch("torch.cuda.is_available", return_value=True),
+            mock.patch("torch.cuda.get_device_name", return_value="Tesla V100-SXM2-16GB"),
+            mock.patch("torch.cuda.get_device_properties", return_value=v100_props),
+            mock.patch("torch.cuda.get_device_capability", return_value=(7, 0)),
+            mock.patch("torch.cuda.is_bf16_supported", return_value=True),
+        ):
+            v100_env = detect_runtime_environment(request_amp=True)
+            self.assertEqual(v100_env.amp_dtype, "float16")
+            self.assertTrue(v100_env.use_grad_scaler)
+
+        # 4. Native BF16 GPU (A100 SM 8.0 / L4 SM 8.9) with including_emulation=False -> BF16, no GradScaler
+        a100_props = types.SimpleNamespace(total_memory=40 * (1024 ** 3))
+
+        def _bf16_no_emul(*, including_emulation: bool = True) -> bool:
+            return not including_emulation or True
+
+        with (
+            mock.patch("torch.cuda.is_available", return_value=True),
+            mock.patch("torch.cuda.get_device_name", return_value="NVIDIA A100-SXM4-40GB"),
+            mock.patch("torch.cuda.get_device_properties", return_value=a100_props),
+            mock.patch("torch.cuda.get_device_capability", return_value=(8, 0)),
+            mock.patch("torch.cuda.is_bf16_supported", side_effect=_bf16_no_emul),
+        ):
+            a100_env = detect_runtime_environment(request_amp=True)
+            self.assertTrue(a100_env.amp_enabled)
+            self.assertEqual(a100_env.amp_dtype, "bfloat16")
+            self.assertEqual(a100_env.torch_dtype(), torch.bfloat16)
+            self.assertFalse(a100_env.use_grad_scaler)
+
+        # 5. Ampere GPU where including_emulation=False returns False -> safely falls back to FP16
+        with (
+            mock.patch("torch.cuda.is_available", return_value=True),
+            mock.patch("torch.cuda.get_device_name", return_value="NVIDIA L4"),
+            mock.patch("torch.cuda.get_device_properties", return_value=a100_props),
+            mock.patch("torch.cuda.get_device_capability", return_value=(8, 9)),
+            mock.patch(
+                "torch.cuda.is_bf16_supported",
+                side_effect=lambda including_emulation=True: bool(including_emulation),
+            ),
+        ):
+            l4_emul_env = detect_runtime_environment(request_amp=True)
+            self.assertEqual(l4_emul_env.amp_dtype, "float16")
+            self.assertTrue(l4_emul_env.use_grad_scaler)
+
+    def test_training_and_validation_use_fp16_amp_and_grad_scaler_on_mocked_t4(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            rgb_root = tmp / "rgb"
+            nutr_datasets, _, scaler = create_nutrition_dataloaders(
+                self.dl_cfg, self.prepared_dir, image_root=rgb_root
+            )
+            mini_loaders = {}
+            for sp in ("train", "val"):
+                for idx in range(4):
+                    _write_dummy_rgb(rgb_root, nutr_datasets[sp].df.iloc[idx]["dish_id"])
+                mini_loaders[sp] = DataLoader(
+                    Subset(nutr_datasets[sp], [0, 1, 2, 3]), batch_size=2, shuffle=False
+                )
+
+            cfg = copy.deepcopy(self.cfg_n1)
+            cfg["training"]["epochs"] = 1
+            cfg["training"]["amp"] = True
+
+            # Simulate Tesla T4 RuntimeEnvironment (with device="cpu" tensors so it runs without GPU)
+            # while spying on autocast & GradScaler calls via src.nutrition.trainer_experiments.
+            mock_t4_env = RuntimeEnvironment(
+                device="cpu",
+                gpu_name="Tesla T4",
+                vram_gb=14.56,
+                amp_enabled=True,
+                amp_dtype="float16",
+                use_grad_scaler=True,
+            )
+
+            autocast_calls: list[tuple[str, object]] = []
+            scaler_events: list[str] = []
+
+            class _SpyGradScaler:
+                def __init__(self, device_type: str) -> None:
+                    scaler_events.append(f"init:{device_type}")
+
+                def scale(self, loss: torch.Tensor) -> torch.Tensor:
+                    scaler_events.append("scale")
+                    return loss
+
+                def unscale_(self, optimizer: torch.optim.Optimizer) -> None:
+                    scaler_events.append("unscale_")
+
+                def step(self, optimizer: torch.optim.Optimizer) -> None:
+                    scaler_events.append("step")
+                    optimizer.step()
+
+                def update(self) -> None:
+                    scaler_events.append("update")
+
+                def state_dict(self) -> dict[str, object]:
+                    return {"scale": 65536.0}
+
+            def _spy_autocast_ctx(device: str, amp_dtype: object):
+                autocast_calls.append((device, amp_dtype))
+                return contextlib.nullcontext()
+
+            with (
+                _stub_timm_module(),
+                mock.patch(
+                    "src.nutrition.trainer_experiments.detect_runtime_environment",
+                    return_value=mock_t4_env,
+                ),
+                mock.patch("torch.amp.GradScaler", side_effect=_SpyGradScaler),
+                mock.patch(
+                    "src.nutrition.trainer_experiments._build_amp_autocast_context",
+                    side_effect=_spy_autocast_ctx,
+                ),
+            ):
+                res = train_nutrition_experiment(
+                    cfg,
+                    mini_loaders["train"],
+                    mini_loaders["val"],
+                    scaler,
+                    checkpoint_dir=tmp / "ckpt_t4",
+                    report_dir=tmp / "rep_t4",
+                    grad_accum_steps=1,
+                )
+
+            self.assertTrue(len(autocast_calls) >= 4)  # 2 train steps + val steps
+            self.assertTrue(all(dt == torch.float16 for _, dt in autocast_calls))
+            self.assertIn("init:cuda", scaler_events)
+            self.assertIn("scale", scaler_events)
+            self.assertIn("unscale_", scaler_events)
+            self.assertIn("step", scaler_events)
+            self.assertIn("update", scaler_events)
+            runtime_env_saved = json.loads(
+                Path(res["artifacts"]["runtime_env"]).read_text(encoding="utf-8")
+            )
+            self.assertEqual(runtime_env_saved["amp_dtype"], "float16")
+            self.assertTrue(runtime_env_saved["use_grad_scaler"])
 
 
 if __name__ == "__main__":
