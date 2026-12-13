@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+import tempfile
 import time
 from pathlib import Path
 from typing import Any, Optional, Sequence
@@ -795,4 +796,161 @@ def train_nutrition_experiment(
         "history": history,
         "recognition_init_report": recognition_init_report,
         "artifacts": artifacts,
+    }
+
+
+def run_nutrition_gpu_smoke_test(
+    config: dict[str, Any],
+    train_loader: DataLoader,
+    val_loader: DataLoader,
+    scaler: NutritionTargetScaler,
+) -> dict[str, Any]:
+    """Run a 1-batch train + checkpoint roundtrip + 1-batch val smoke test without writing real artifacts."""
+    exp_cfg = config.get("experiment", {})
+    model_cfg = config.get("model", {})
+    train_cfg = config.get("training", {})
+
+    seed_everything(int(exp_cfg.get("seed", 42)))
+    env = detect_runtime_environment(request_amp=bool(train_cfg.get("amp", True)))
+    if env.device == "cuda" and env.gpu_name and "t4" in env.gpu_name.lower():
+        assert env.amp_enabled is True, "Tesla T4 must enable AMP when amp=True."
+        assert env.amp_dtype == "float16", f"Tesla T4 must use float16 AMP, got {env.amp_dtype!r}."
+        assert env.use_grad_scaler is True, "Tesla T4 FP16 AMP must enable GradScaler."
+
+    target_names = tuple(model_cfg.get("target_columns", DEFAULT_TARGETS))
+    model = build_nutrition_model(
+        model_cfg, pretrained=bool(model_cfg.get("pretrained", True))
+    ).to(env.device)
+    optimizer = torch.optim.AdamW(
+        model.parameters(),
+        lr=float(train_cfg.get("learning_rate", 1.5e-4)),
+        weight_decay=float(train_cfg.get("weight_decay", 1e-4)),
+    )
+    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
+        optimizer, T_max=max(int(train_cfg.get("epochs", 25)), 1)
+    )
+    grad_scaler = torch.amp.GradScaler("cuda") if env.use_grad_scaler else None
+    loss_weights = torch.tensor(
+        train_cfg.get("loss_weights", [1.0] * len(target_names)),
+        dtype=torch.float32,
+        device=env.device,
+    )
+    beta = float(train_cfg.get("smooth_l1_beta", 1.0))
+    grad_clip_norm = float(train_cfg.get("grad_clip_norm", 1.0))
+    amp_dtype = env.torch_dtype() if env.amp_enabled else None
+
+    # 1. Single training batch: forward, loss, backward, unscale, clip, optimizer step
+    train_batch = next(iter(train_loader))
+    images = train_batch["image"].to(env.device, non_blocking=True)
+    targets = train_batch["targets"].to(env.device, non_blocking=True)
+
+    model.train()
+    optimizer.zero_grad(set_to_none=True)
+    with _build_amp_autocast_context(env.device, amp_dtype):
+        preds = _extract_nutrition_output(model(images)).float()
+        loss = _weighted_smooth_l1_loss(preds, targets.float(), loss_weights, beta=beta)
+
+    if not torch.isfinite(loss):
+        raise RuntimeError(f"Non-finite smoke-test training loss: {loss.item()}")
+
+    if grad_scaler is not None:
+        grad_scaler.scale(loss).backward()
+        grad_scaler.unscale_(optimizer)
+    else:
+        loss.backward()
+
+    non_finite_grads = [
+        name
+        for name, param in model.named_parameters()
+        if param.grad is not None and not bool(torch.isfinite(param.grad).all())
+    ]
+    if non_finite_grads:
+        raise RuntimeError(
+            f"Non-finite gradients found after unscale in parameters: {non_finite_grads[:5]}"
+        )
+
+    grad_norm = (
+        torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=grad_clip_norm)
+        if grad_clip_norm > 0
+        else torch.tensor(0.0)
+    )
+    if not torch.isfinite(grad_norm):
+        raise RuntimeError(f"Non-finite gradient norm in smoke test: {grad_norm}")
+
+    if grad_scaler is not None:
+        grad_scaler.step(optimizer)
+        grad_scaler.update()
+    else:
+        optimizer.step()
+    scheduler.step()
+    optimizer.zero_grad(set_to_none=True)
+
+    non_finite_params = [
+        name
+        for name, param in model.named_parameters()
+        if not bool(torch.isfinite(param).all())
+    ]
+    if non_finite_params:
+        raise RuntimeError(
+            f"Non-finite model parameters after optimizer step: {non_finite_params[:5]}"
+        )
+
+    # 2. Temporary checkpoint save & strict reload (never touches real checkpoint dirs)
+    with tempfile.TemporaryDirectory() as tmpdir:
+        tmp_ckpt = Path(tmpdir) / "smoke_test.pt"
+        save_checkpoint(
+            tmp_ckpt,
+            epoch=1,
+            model=model,
+            optimizer=optimizer,
+            scheduler=scheduler,
+            best_metric=float("inf"),
+            config=config,
+            grad_scaler=grad_scaler,
+            extra=_build_nutrition_checkpoint_metadata(
+                model=model,
+                config=config,
+                scaler=scaler,
+                target_names=target_names,
+                no_improve=0,
+            ),
+        )
+        loaded_ckpt = torch.load(tmp_ckpt, map_location=env.device, weights_only=False)
+        reloaded_model = build_nutrition_model(model_cfg, pretrained=False).to(env.device)
+        reloaded_model.load_state_dict(loaded_ckpt["model_state_dict"], strict=True)
+        reloaded_model.eval()
+
+    # 3. Single validation batch under matching AMP precision
+    val_batch = next(iter(val_loader))
+    val_images = val_batch["image"].to(env.device, non_blocking=True)
+    val_targets = val_batch["targets"].to(env.device, non_blocking=True)
+    with torch.inference_mode(), _build_amp_autocast_context(env.device, amp_dtype):
+        val_preds = _extract_nutrition_output(reloaded_model(val_images)).float()
+        val_loss = _weighted_smooth_l1_loss(
+            val_preds, val_targets.float(), loss_weights, beta=beta
+        )
+
+    if not torch.isfinite(val_loss) or not bool(torch.isfinite(val_preds).all()):
+        raise RuntimeError("Non-finite validation output/loss during smoke test.")
+
+    val_raw_preds = scaler.inverse_transform_tensor(val_preds.detach().cpu()).numpy()
+    if not bool(np.isfinite(val_raw_preds).all()):
+        raise RuntimeError("Non-finite inverse-transformed validation predictions.")
+
+    return {
+        "device": env.device,
+        "gpu_name": env.gpu_name,
+        "vram_gb": env.vram_gb,
+        "amp_enabled": env.amp_enabled,
+        "amp_dtype": env.amp_dtype,
+        "use_grad_scaler": env.use_grad_scaler,
+        "architecture": getattr(model, "architecture_name", type(model).__name__),
+        "backbone": getattr(model, "backbone_name", model_cfg.get("backbone")),
+        "train_batch_size": int(images.size(0)),
+        "train_loss": round(float(loss.item()), 6),
+        "grad_norm": round(float(grad_norm), 6),
+        "val_batch_size": int(val_images.size(0)),
+        "val_loss": round(float(val_loss.item()), 6),
+        "val_output_shape": tuple(val_preds.shape),
+        "checkpoint_roundtrip_ok": True,
     }

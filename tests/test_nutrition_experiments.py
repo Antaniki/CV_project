@@ -46,9 +46,12 @@ from src.nutrition.model import (
 from src.nutrition.trainer_experiments import (
     compute_masked_recognition_loss,
     load_compatible_recognition_backbone,
+    run_nutrition_gpu_smoke_test,
     train_nutrition_experiment,
 )
 from src.recognition.model import ConvNeXtTinyRecognition
+from src.recognition.trainer import train_recognition_baseline
+from src.recognition.trainer_convnext import train_recognition_convnext_tiny
 from src.training.common import RuntimeEnvironment, detect_runtime_environment
 
 
@@ -880,6 +883,173 @@ class TestNutritionExperiments(unittest.TestCase):
             )
             self.assertEqual(runtime_env_saved["amp_dtype"], "float16")
             self.assertTrue(runtime_env_saved["use_grad_scaler"])
+
+    def test_run_nutrition_gpu_smoke_test_mocked_t4_does_not_touch_real_checkpoints(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            rgb_root = tmp / "rgb"
+            nutr_datasets, _, scaler = create_nutrition_dataloaders(
+                self.dl_cfg, self.prepared_dir, image_root=rgb_root
+            )
+            mini_loaders = {}
+            for sp in ("train", "val"):
+                for idx in range(2):
+                    _write_dummy_rgb(rgb_root, nutr_datasets[sp].df.iloc[idx]["dish_id"])
+                mini_loaders[sp] = DataLoader(
+                    Subset(nutr_datasets[sp], [0, 1]), batch_size=2, shuffle=False
+                )
+
+            cfg = copy.deepcopy(self.cfg_n1)
+            cfg["model"]["pretrained"] = False
+            cfg["paths"]["checkpoint_dir"] = str(tmp / "should_not_be_created_ckpt")
+            cfg["paths"]["report_dir"] = str(tmp / "should_not_be_created_rep")
+
+            mock_t4_env = RuntimeEnvironment(
+                device="cpu",
+                gpu_name="Tesla T4",
+                vram_gb=14.56,
+                amp_enabled=True,
+                amp_dtype="float16",
+                use_grad_scaler=True,
+            )
+
+            autocast_dtypes: list[object] = []
+            scaler_events: list[str] = []
+
+            class _SpyGradScaler:
+                def __init__(self, device_type: str) -> None:
+                    scaler_events.append(f"init:{device_type}")
+
+                def scale(self, loss: torch.Tensor) -> torch.Tensor:
+                    scaler_events.append("scale")
+                    return loss
+
+                def unscale_(self, optimizer: torch.optim.Optimizer) -> None:
+                    scaler_events.append("unscale_")
+
+                def step(self, optimizer: torch.optim.Optimizer) -> None:
+                    scaler_events.append("step")
+                    optimizer.step()
+
+                def update(self) -> None:
+                    scaler_events.append("update")
+
+                def state_dict(self) -> dict[str, object]:
+                    return {"scale": 65536.0}
+
+            def _spy_autocast(device: str, amp_dtype: object):
+                autocast_dtypes.append(amp_dtype)
+                return contextlib.nullcontext()
+
+            with (
+                _stub_timm_module(),
+                mock.patch(
+                    "src.nutrition.trainer_experiments.detect_runtime_environment",
+                    return_value=mock_t4_env,
+                ),
+                mock.patch("torch.amp.GradScaler", side_effect=_SpyGradScaler),
+                mock.patch(
+                    "src.nutrition.trainer_experiments._build_amp_autocast_context",
+                    side_effect=_spy_autocast,
+                ),
+            ):
+                res = run_nutrition_gpu_smoke_test(
+                    cfg, mini_loaders["train"], mini_loaders["val"], scaler
+                )
+
+            self.assertEqual(res["amp_dtype"], "float16")
+            self.assertTrue(res["use_grad_scaler"])
+            self.assertTrue(res["checkpoint_roundtrip_ok"])
+            self.assertEqual(res["val_output_shape"], (2, 5))
+            self.assertEqual(autocast_dtypes, [torch.float16, torch.float16])
+            self.assertEqual(scaler_events, ["init:cuda", "scale", "unscale_", "step", "update"])
+            self.assertFalse(Path(cfg["paths"]["checkpoint_dir"]).exists())
+            self.assertFalse(Path(cfg["paths"]["report_dir"]).exists())
+
+    def test_recognition_trainers_compatible_with_updated_runtime_env_on_t4_and_a100(self) -> None:
+        from src.data.dataloaders import create_recognition_dataloaders
+
+        recog_effb0_cfg = yaml.safe_load(
+            (REPO_ROOT / "configs" / "recognition_effb0.yaml").read_text(encoding="utf-8")
+        )
+        recog_cnx_cfg = yaml.safe_load(
+            (REPO_ROOT / "configs" / "recognition_convnext_tiny.yaml").read_text(encoding="utf-8")
+        )
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            rgb_root = tmp / "rgb"
+            recog_ds, _ = create_recognition_dataloaders(
+                self.dl_cfg, self.prepared_dir, image_root=rgb_root
+            )
+            mini = {}
+            for sp in ("train", "val"):
+                for idx in range(2):
+                    _write_dummy_rgb(rgb_root, recog_ds[sp].df.iloc[idx]["dish_id"])
+                mini[sp] = DataLoader(Subset(recog_ds[sp], [0, 1]), batch_size=2, shuffle=False)
+
+            mock_t4_env = RuntimeEnvironment(
+                device="cpu",
+                gpu_name="Tesla T4",
+                vram_gb=14.56,
+                amp_enabled=True,
+                amp_dtype="float16",
+                use_grad_scaler=True,
+            )
+
+            class _SpyGradScaler:
+                def __init__(self, device_type: str) -> None:
+                    self.device_type = device_type
+
+                def scale(self, loss: torch.Tensor) -> torch.Tensor:
+                    return loss
+
+                def unscale_(self, optimizer: torch.optim.Optimizer) -> None:
+                    pass
+
+                def step(self, optimizer: torch.optim.Optimizer) -> None:
+                    optimizer.step()
+
+                def update(self) -> None:
+                    pass
+
+                def state_dict(self) -> dict[str, object]:
+                    return {"scale": 65536.0}
+
+            b0_cfg = copy.deepcopy(recog_effb0_cfg)
+            b0_cfg["model"]["pretrained"] = False
+            b0_cfg["training"]["epochs"] = 1
+
+            cnx_cfg = copy.deepcopy(recog_cnx_cfg)
+            cnx_cfg["model"]["pretrained"] = False
+            cnx_cfg["training"]["epochs"] = 1
+
+            with (
+                _stub_timm_module(),
+                mock.patch("src.recognition.trainer.detect_runtime_environment", return_value=mock_t4_env),
+                mock.patch("src.recognition.trainer_convnext.detect_runtime_environment", return_value=mock_t4_env),
+                mock.patch("torch.amp.GradScaler", side_effect=_SpyGradScaler),
+                mock.patch("torch.amp.autocast", side_effect=lambda *a, **kw: contextlib.nullcontext()),
+            ):
+                r_b0 = train_recognition_baseline(
+                    b0_cfg,
+                    mini["train"],
+                    mini["val"],
+                    checkpoint_dir=tmp / "rec_b0_ckpt",
+                    report_dir=tmp / "rec_b0_rep",
+                    class_names=recog_ds["val"].class_names,
+                )
+                r_cnx = train_recognition_convnext_tiny(
+                    cnx_cfg,
+                    mini["train"],
+                    mini["val"],
+                    checkpoint_dir=tmp / "rec_cnx_ckpt",
+                    report_dir=tmp / "rec_cnx_rep",
+                    class_names=recog_ds["val"].class_names,
+                    grad_accum_steps=1,
+                )
+            self.assertEqual(len(r_b0["history"]), 1)
+            self.assertEqual(len(r_cnx["history"]), 1)
 
 
 if __name__ == "__main__":
